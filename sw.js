@@ -1,5 +1,6 @@
-// Service worker: kompletní offline UI shell + bezpečné cachování pouze úspěšných odpovědí
-const CACHE = 'lovec-vltavinu-v3';
+// Service worker v4: kompletní offline UI shell + podpora stažených offline mapových výřezů
+const CACHE = 'lovec-vltavinu-v4';
+const TILE_CACHE = 'lovec-vltavinu-tiles-v1';
 const SHELL = [
     './',
     './index.html',
@@ -19,11 +20,21 @@ const SHELL = [
     './icons/apple-touch-icon.png',
     './js/data.js',
     './js/geo.js',
+    './js/weather.js',
+    './js/tiles.js',
     './js/storage.js',
     './js/io.js',
     './js/app.js'
 ];
 const FONT_HOSTS = ['fonts.googleapis.com', 'fonts.gstatic.com'];
+const TILE_HOSTS = [
+    'tile.openstreetmap.org',
+    'server.arcgisonline.com',
+    'tile.opentopomap.org',
+    'a.tile.opentopomap.org',
+    'b.tile.opentopomap.org',
+    'c.tile.opentopomap.org'
+];
 
 self.addEventListener('install', (e) => {
     e.waitUntil(
@@ -34,7 +45,11 @@ self.addEventListener('install', (e) => {
 self.addEventListener('activate', (e) => {
     e.waitUntil(
         caches.keys()
-            .then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
+            .then((keys) => Promise.all(
+                keys
+                    .filter((k) => k !== CACHE && k !== TILE_CACHE)
+                    .map((k) => caches.delete(k))
+            ))
             .then(() => self.clients.claim())
     );
 });
@@ -62,6 +77,17 @@ self.addEventListener('fetch', (e) => {
                     }
                     return new Response('', { status: 504, statusText: 'Offline' });
                 })
+        );
+        return;
+    }
+
+    if (TILE_HOSTS.includes(url.hostname)) {
+        e.respondWith(
+            caches.open(TILE_CACHE).then(async (tileCache) => {
+                const cachedTile = await tileCache.match(req.url);
+                if (cachedTile) return cachedTile;
+                return fetch(req);
+            })
         );
         return;
     }

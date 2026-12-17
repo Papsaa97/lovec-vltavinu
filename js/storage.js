@@ -1,10 +1,12 @@
-// Správa úložiště: IndexedDB pro fotografie (Blob) + localStorage pro metadata a nastavení
+// Správa úložiště: IndexedDB v2 pro fotografie (Blob) a GPS trasy výprav + localStorage pro metadata
 
-import { dataUrlToBlob, isSafeImageDataUrl } from './io.js';
+import { STORAGE_TRACKS } from './data.js';
+import { dataUrlToBlob, isSafeImageDataUrl, sanitizeTrack } from './io.js';
 
 const DB_NAME = 'lovecVltavinuDB';
-const DB_VERSION = 1;
+const DB_VERSION = 2;
 const PHOTO_STORE = 'photos';
+const TRACK_STORE = 'tracks';
 
 let db = null;
 let idbAvailable = false;
@@ -33,6 +35,9 @@ export async function initStorage() {
                 const database = e.target.result;
                 if (!database.objectStoreNames.contains(PHOTO_STORE)) {
                     database.createObjectStore(PHOTO_STORE, { keyPath: 'id' });
+                }
+                if (!database.objectStoreNames.contains(TRACK_STORE)) {
+                    database.createObjectStore(TRACK_STORE, { keyPath: 'id' });
                 }
             };
             req.onsuccess = (e) => {
@@ -184,6 +189,88 @@ export async function clearUnusedPhotos(validIds) {
     });
 }
 
+// --- GPS STOPY VÝPRAV (IndexedDB store 'tracks' + fallback localStorage) ---
+export async function getAllTracks() {
+    if (isIndexedDbAvailable() && db.objectStoreNames.contains(TRACK_STORE)) {
+        const raw = await new Promise((resolve) => {
+            try {
+                const tx = db.transaction(TRACK_STORE, 'readonly');
+                const req = tx.objectStore(TRACK_STORE).getAll();
+                req.onsuccess = () => resolve(Array.isArray(req.result) ? req.result : []);
+                req.onerror = () => resolve([]);
+            } catch {
+                resolve([]);
+            }
+        });
+        return raw.map((t, i) => sanitizeTrack(t, Date.now() + i)).filter(Boolean).sort((a, b) => b.id - a.id);
+    }
+    const fallback = readJSON(STORAGE_TRACKS);
+    if (!Array.isArray(fallback)) return [];
+    return fallback.map((t, i) => sanitizeTrack(t, Date.now() + i)).filter(Boolean).sort((a, b) => b.id - a.id);
+}
+
+export async function saveTrackRecord(track) {
+    const clean = sanitizeTrack(track, Date.now());
+    if (!clean) return false;
+    if (isIndexedDbAvailable() && db.objectStoreNames.contains(TRACK_STORE)) {
+        return new Promise((resolve) => {
+            try {
+                const tx = db.transaction(TRACK_STORE, 'readwrite');
+                tx.objectStore(TRACK_STORE).put(clean);
+                tx.oncomplete = () => resolve(true);
+                tx.onerror = () => resolve(false);
+                tx.onabort = () => resolve(false);
+            } catch {
+                resolve(false);
+            }
+        });
+    }
+    const all = await getAllTracks();
+    const ix = all.findIndex((t) => t.id === clean.id);
+    if (ix > -1) all[ix] = clean;
+    else all.push(clean);
+    return safeSetItem(STORAGE_TRACKS, JSON.stringify(all));
+}
+
+export async function replaceAllTracks(tracks) {
+    const cleaned = Array.isArray(tracks)
+        ? tracks.map((t, i) => sanitizeTrack(t, Date.now() + i)).filter(Boolean)
+        : [];
+    if (isIndexedDbAvailable() && db.objectStoreNames.contains(TRACK_STORE)) {
+        return new Promise((resolve) => {
+            try {
+                const tx = db.transaction(TRACK_STORE, 'readwrite');
+                const store = tx.objectStore(TRACK_STORE);
+                store.clear();
+                for (const t of cleaned) store.put(t);
+                tx.oncomplete = () => resolve(true);
+                tx.onerror = () => resolve(false);
+            } catch {
+                resolve(false);
+            }
+        });
+    }
+    return safeSetItem(STORAGE_TRACKS, JSON.stringify(cleaned));
+}
+
+export async function deleteTrackRecord(id) {
+    const key = normalizeId(id);
+    if (isIndexedDbAvailable() && db.objectStoreNames.contains(TRACK_STORE)) {
+        return new Promise((resolve) => {
+            try {
+                const tx = db.transaction(TRACK_STORE, 'readwrite');
+                tx.objectStore(TRACK_STORE).delete(key);
+                tx.oncomplete = () => resolve(true);
+                tx.onerror = () => resolve(false);
+            } catch {
+                resolve(false);
+            }
+        });
+    }
+    const all = await getAllTracks();
+    return safeSetItem(STORAGE_TRACKS, JSON.stringify(all.filter((t) => t.id !== key)));
+}
+
 export function blobToDataUrl(blob) {
     return new Promise((resolve, reject) => {
         const r = new FileReader();
@@ -308,6 +395,7 @@ export async function getStorageStats() {
     const records = await getAllPhotoRecords();
     const photoCount = records.length;
     const photoBytes = records.reduce((sum, r) => sum + (r.size || r.blob?.size || 0), 0);
+    const tracks = await getAllTracks();
 
     let quotaBytes = null;
     let usageBytes = null;
@@ -327,6 +415,7 @@ export async function getStorageStats() {
         localLimitChars: 5 * 1024 * 1024,
         photoCount,
         photoBytes,
+        trackCount: tracks.length,
         quotaBytes,
         usageBytes,
         idbAvailable: isIndexedDbAvailable()
