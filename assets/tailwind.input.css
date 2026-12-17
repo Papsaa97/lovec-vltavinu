@@ -1,0 +1,511 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+@source "../index.html";
+@source "../js/**/*.js";
+
+@theme {
+    --color-gray-750: #2d3748;
+    --color-gray-850: #1a202c;
+    --font-sans: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    --font-brand: 'Rajdhani', 'DIN Alternate', 'Segoe UI', system-ui, sans-serif;
+}
+
+@layer base {
+    *, ::before, ::after {
+        border-color: #e5e7eb;
+    }
+
+    html.dark *, html.dark ::before, html.dark ::after {
+        border-color: #374151;
+    }
+
+    body {
+        font-family: var(--font-sans);
+        background-color: #ecfdf5;
+        color: #064e3b;
+        height: 100vh;
+        height: 100dvh;
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+        overscroll-behavior: none;
+    }
+
+    html.theme-transitions body {
+        transition: background-color 0.3s, color 0.3s;
+    }
+
+    html.dark body {
+        background-color: #111827;
+        color: #e5e7eb;
+    }
+
+    h1, h2, h3, .brand-font {
+        font-family: var(--font-brand);
+    }
+}
+
+/* SVG IKONY */
+.icon {
+    width: 1em;
+    height: 1em;
+    display: inline-block;
+    vertical-align: -0.125em;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    flex-shrink: 0;
+    pointer-events: none;
+}
+
+/* TMAVÝ REŽIM MAPY – invertuje pouze OSM dlaždice, nikdy ne satelitní snímky */
+html.dark .osm-tiles {
+    filter: invert(100%) hue-rotate(180deg) brightness(95%) contrast(90%);
+}
+
+/* Oprava Tailwind v4 preflightu pro dlaždice Leafletu */
+.leaflet-container img {
+    max-width: none !important;
+}
+
+/* FORMULÁŘOVÉ VSTUPY */
+.field-input {
+    width: 100%;
+    padding: 0.5rem 0.65rem;
+    border-radius: 0.5rem;
+    border: 1px solid #d1d5db;
+    background-color: #f9fafb;
+    color: #111827;
+    font-size: 0.875rem;
+    outline: none;
+    transition: border-color 0.15s, background-color 0.15s;
+}
+
+.field-input:focus {
+    border-color: #16a34a;
+}
+
+html.dark .field-input {
+    background-color: #111827;
+    border-color: #4b5563;
+    color: #f3f4f6;
+}
+
+html.dark .field-input::placeholder {
+    color: #9ca3af;
+}
+
+/* MAPA KONTEJNER */
+#map-container {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+}
+
+#map {
+    height: 100%;
+    width: 100%;
+}
+
+/* RADAR */
+.radar-panel {
+    position: absolute;
+    top: 10px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 3000;
+    background: rgba(255, 255, 255, 0.92);
+    backdrop-filter: blur(4px);
+    padding: 6px 12px;
+    border-radius: 20px;
+    font-size: 12px;
+    font-weight: 700;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.15);
+    border: 1px solid rgba(0, 0, 0, 0.1);
+    white-space: nowrap;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    color: #1f2937;
+}
+
+html.dark .radar-panel {
+    background: rgba(31, 41, 55, 0.92);
+    color: #f3f4f6;
+    border-color: rgba(255, 255, 255, 0.12);
+}
+
+.radar-dist {
+    color: #16a34a;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 13px;
+}
+
+html.dark .radar-dist {
+    color: #4ade80;
+}
+
+/* ZAMĚŘOVACÍ KŘÍŽ */
+.map-crosshair {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    z-index: 2000;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.3s;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+}
+
+.map-crosshair.visible {
+    opacity: 1;
+}
+
+.crosshair-icon {
+    width: 38px;
+    height: 38px;
+    color: #ef4444;
+    filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.5));
+}
+
+.crosshair-label {
+    background: rgba(239, 68, 68, 0.92);
+    color: #ffffff;
+    padding: 2px 8px;
+    border-radius: 4px;
+    font-size: 10px;
+    font-weight: 700;
+    margin-top: 4px;
+}
+
+/* OVLÁDACÍ PRVKY MAPY */
+.map-controls {
+    position: absolute;
+    bottom: calc(90px + env(safe-area-inset-bottom));
+    right: 16px;
+    z-index: 3000;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    pointer-events: auto;
+}
+
+.map-btn {
+    width: 52px;
+    height: 52px;
+    border-radius: 16px;
+    background: #ffffff;
+    border: none;
+    box-shadow: 0 4px 15px rgba(0, 0, 0, 0.28);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.35rem;
+    color: #333333;
+    cursor: pointer;
+    transition: transform 0.1s, background-color 0.2s;
+}
+
+.map-btn:active {
+    transform: scale(0.92);
+}
+
+.map-btn.active-tool {
+    background: #16a34a;
+    color: #ffffff;
+}
+
+html.dark .map-btn {
+    background: #374151;
+    color: #ffffff;
+}
+
+html.dark .map-btn.active-tool {
+    background: #16a34a;
+    color: #ffffff;
+}
+
+.map-btn.map-btn-primary,
+html.dark .map-btn.map-btn-primary {
+    background: #16a34a;
+    color: #ffffff;
+}
+
+.map-btn.map-btn-locate {
+    color: #2563eb;
+}
+
+html.dark .map-btn.map-btn-locate {
+    color: #60a5fa;
+}
+
+.map-btn.map-btn-locate.gps-active,
+html.dark .map-btn.map-btn-locate.gps-active {
+    background: #2563eb;
+    color: #ffffff;
+    box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.35), 0 4px 15px rgba(0, 0, 0, 0.32);
+}
+
+.gps-stop-pill {
+    position: absolute;
+    bottom: calc(64px + env(safe-area-inset-bottom));
+    left: 12px;
+    z-index: 3000;
+    background: rgba(37, 99, 235, 0.94);
+    color: #ffffff;
+    border: 1px solid rgba(255, 255, 255, 0.25);
+    border-radius: 9999px;
+    padding: 7px 12px;
+    font-size: 11px;
+    font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25);
+    cursor: pointer;
+}
+
+.gps-stop-pill.hidden {
+    display: none;
+}
+
+/* SPODNÍ NAVIGACE */
+.bottom-nav {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    width: 100%;
+    background: rgba(255, 255, 255, 0.98);
+    border-top: 1px solid #e5e7eb;
+    display: flex;
+    justify-content: space-around;
+    padding: 10px 0;
+    padding-bottom: max(10px, env(safe-area-inset-bottom));
+    z-index: 5000;
+    box-shadow: 0 -4px 20px rgba(0, 0, 0, 0.05);
+}
+
+html.dark .bottom-nav {
+    background: rgba(31, 41, 55, 0.98);
+    border-color: #374151;
+}
+
+.nav-item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 3px;
+    color: #9ca3af;
+    font-size: 0.7rem;
+    cursor: pointer;
+    background: transparent;
+    border: none;
+    padding: 2px 10px;
+}
+
+.nav-item.active {
+    color: #16a34a;
+    transform: scale(1.04);
+    font-weight: 700;
+}
+
+html.dark .nav-item.active {
+    color: #4ade80;
+}
+
+.nav-item .icon {
+    width: 1.35rem;
+    height: 1.35rem;
+}
+
+/* STRÁNKY */
+.page {
+    display: none;
+    height: 100%;
+    overflow-y: auto;
+    padding-bottom: 100px;
+    position: relative;
+    z-index: 10;
+}
+
+.page.active {
+    display: block;
+}
+
+/* MODALY */
+.custom-modal {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.8);
+    backdrop-filter: blur(3px);
+    z-index: 6000;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+}
+
+.custom-modal.open {
+    display: flex;
+}
+
+.custom-modal.open .modal-box {
+    animation: modalPop 0.16s ease-out;
+}
+
+.modal-box {
+    background: #ffffff;
+    color: #1f2937;
+    width: 100%;
+    max-width: 420px;
+    border-radius: 20px;
+    padding: 22px;
+    box-shadow: 0 10px 40px rgba(0, 0, 0, 0.5);
+    max-height: 88vh;
+    overflow-y: auto;
+}
+
+html.dark .modal-box {
+    background: #1f2937;
+    border: 1px solid #374151;
+    color: #f3f4f6;
+}
+
+.modal-section-title {
+    font-weight: 700;
+    text-transform: uppercase;
+    font-size: 0.75rem;
+    color: #16a34a;
+    margin-top: 12px;
+    margin-bottom: 4px;
+    letter-spacing: 0.05em;
+}
+
+html.dark .modal-section-title {
+    color: #4ade80;
+}
+
+/* VYHLEDÁVÁNÍ NA MAPĚ */
+.search-overlay {
+    position: absolute;
+    top: 56px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 90%;
+    max-width: 400px;
+    z-index: 3000;
+    background: #ffffff;
+    color: #1f2937;
+    border-radius: 50px;
+    padding: 8px 15px;
+    box-shadow: 0 4px 15px rgba(0, 0, 0, 0.12);
+    display: flex;
+    align-items: center;
+}
+
+html.dark .search-overlay {
+    background: #1f2937;
+    color: #ffffff;
+}
+
+.search-input {
+    width: 100%;
+    border: none;
+    outline: none;
+    font-size: 14px;
+    background: transparent;
+    margin-left: 10px;
+    color: inherit;
+}
+
+/* ŘAZENÍ V DATABÁZI */
+.sort-btn {
+    flex: 1;
+    padding: 0.4rem 0.5rem;
+    border-radius: 0.5rem;
+    font-size: 0.75rem;
+    font-weight: 700;
+    background: transparent;
+    color: #6b7280;
+    border: none;
+    cursor: pointer;
+    transition: background-color 0.15s, color 0.15s;
+}
+
+html.dark .sort-btn {
+    color: #9ca3af;
+}
+
+.sort-btn.active {
+    background: #ffffff;
+    color: #16a34a;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+}
+
+html.dark .sort-btn.active {
+    background: #374151;
+    color: #4ade80;
+}
+
+/* ŠTÍTKY (BADGES) */
+.badge {
+    padding: 3px 8px;
+    border-radius: 6px;
+    font-size: 0.7rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.badge-danger { background: #fee2e2; color: #991b1b; border: 1px solid #fca5a5; }
+.badge-safe { background: #dcfce7; color: #166534; border: 1px solid #86efac; }
+.badge-rare { background: #e0f2fe; color: #075985; border: 1px solid #7dd3fc; }
+.badge-moravia { background: #fef3c7; color: #92400e; border: 1px solid #fcd34d; }
+.badge-west { background: #f3e8ff; color: #6b21a8; border: 1px solid #d8b4fe; }
+.badge-cheb { background: #fae8ff; color: #86198f; border: 1px solid #f0abfc; }
+
+/* TOAST */
+.toast {
+    position: fixed;
+    left: 50%;
+    bottom: calc(114px + env(safe-area-inset-bottom));
+    transform: translateX(-50%) translateY(20px);
+    z-index: 7000;
+    background: rgba(17, 24, 39, 0.95);
+    color: #f9fafb;
+    padding: 10px 16px;
+    border-radius: 12px;
+    font-size: 0.85rem;
+    max-width: 90%;
+    text-align: center;
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.3);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.25s, transform 0.25s;
+}
+
+.toast.show {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+}
+
+/* ATRIBUCE MAPY NAD SPODNÍ LIŠTOU */
+#map .leaflet-bottom {
+    bottom: calc(56px + env(safe-area-inset-bottom));
+}
+
+#map .leaflet-control-attribution {
+    font-size: 9px;
+}
+
+@keyframes modalPop {
+    from { transform: translateY(6px) scale(0.98); }
+    to { transform: none; }
+}
