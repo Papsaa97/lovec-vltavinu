@@ -1,0 +1,40 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repozitáře
+        uses: actions/checkout@v4
+
+      - name: Nastavení Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+
+      - name: Nastavení Pythonu
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Instalace dev závislostí a kontrola aktuálnosti CSS
+        run: |
+          npm ci
+          npm run build:css
+          git diff --exit-code assets/styles.css
+
+      - name: Kontrola syntaxe a unit testy
+        run: npm run check
+
+      - name: Instalace Playwrightu a spuštění E2E testů
+        run: |
+          python -m pip install --upgrade pip playwright
+          playwright install --with-deps chromium
+          python3 tests/e2e.spec.py
