@@ -1,5 +1,5 @@
 {
-  "install": "command -v python3 >/dev/null && command -v node >/dev/null && test -f index.html && test -f assets/styles.css && node --check js/data.js && node --check js/geo.js && node --check js/storage.js && node --check js/io.js && node --check js/app.js && node --check sw.js && node --test tests/unit.test.mjs",
+  "install": "command -v python3 >/dev/null && command -v node >/dev/null && test -f index.html && test -f assets/styles.css && node --check js/data.js && node --check js/geo.js && node --check js/weather.js && node --check js/tiles.js && node --check js/storage.js && node --check js/io.js && node --check js/app.js && node --check sw.js && node --test tests/unit.test.mjs",
   "terminals": [
     {
       "name": "Dev Server",

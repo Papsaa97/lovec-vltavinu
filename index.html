@@ -3,6 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="description" content="Terénní offline PWA pro hledače vltavínů: 199 nalezišť v Čechách a na Moravě, GPS stopař výprav, srážkový přehled Po dešti a osobní zápisník s fotkami.">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="theme-color" content="#064e3b">
@@ -14,7 +15,7 @@
     <!-- LOKÁLNÍ STYLY & LEAFLET (100% offline UI bez CDN skriptů) -->
     <link rel="stylesheet" href="vendor/leaflet/leaflet.css">
     <link rel="stylesheet" href="assets/styles.css">
-    <link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@500;600;700&family=Inter:wght@300;400;600&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 </head>
 <body>
 
@@ -23,38 +24,35 @@
         <div class="modal-box">
             <div class="flex justify-between items-center mb-4">
                 <h3 id="help-modal-title" class="text-xl font-bold text-gray-800 dark:text-white flex items-center gap-2">
-                    <svg class="icon text-green-600 dark:text-green-400" aria-hidden="true"><use href="icons/sprite.svg#book"></use></svg>
-                    <span>Nápověda</span>
+                    <svg class="icon text-emerald-600 dark:text-emerald-400" aria-hidden="true"><use href="icons/sprite.svg#book"></use></svg>
+                    <span>Terénní příručka</span>
                 </h3>
                 <button type="button" data-action="close-modals" class="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 p-1" aria-label="Zavřít">
                     <svg class="icon w-5 h-5" aria-hidden="true"><use href="icons/sprite.svg#x"></use></svg>
                 </button>
             </div>
 
-            <div class="space-y-5 text-sm text-gray-700 dark:text-gray-300">
+            <div class="space-y-4 text-sm text-gray-700 dark:text-gray-300">
                 <div>
-                    <h4 class="font-bold text-green-700 dark:text-green-400 border-b border-green-200 dark:border-green-900 mb-2 pb-1">1. Jak používat mapu</h4>
-                    <ul class="list-disc pl-5 space-y-1">
-                        <li><strong>Radar:</strong> Nahoře vidíte vzdálenost k nejbližší lokalitě.</li>
-                        <li><strong>Pohyb:</strong> Mapu posouváte tažením prstu.</li>
-                        <li><strong>GPS poloha:</strong> Po stisku <svg class="icon inline text-blue-500" aria-hidden="true"><use href="icons/sprite.svg#crosshairs"></use></svg> se poloha průběžně sleduje a kruh ukazuje přesnost. Sledování můžete kdykoli vypnout tlačítkem vlevo dole.</li>
-                        <li><strong>Žluté body:</strong> Vaše nálezy. Klepnutím je upravíte.</li>
-                        <li><strong>Pravítko <svg class="icon inline" aria-hidden="true"><use href="icons/sprite.svg#ruler"></use></svg>:</strong> Měření vzdálenosti mezi dvěma body.</li>
+                    <h4 class="font-bold text-emerald-700 dark:text-emerald-400 border-b mb-2 pb-1">1. Mapa, vrstvy &amp; česání pole</h4>
+                    <ul class="list-disc pl-5 space-y-1.5">
+                        <li><strong>Radar se směrem:</strong> Nahoře ukazuje vzdálenost i azimut k nejbližší lokalitě; klepnutím otevřete její detail.</li>
+                        <li><strong>3 mapové vrstvy:</strong> Přepínejte mezi <b>Základní (OSM)</b>, <b>Satelitní (pole)</b> a <b>Vrstevnicovou (říční terasy)</b>.</li>
+                        <li><strong>GPS stopař výpravy <svg class="icon inline text-amber-500" aria-hidden="true"><use href="icons/sprite.svg#route"></use></svg>:</strong> Zaznamenává vaši trasu na poli, drží zapnutý displej (Wake Lock) a ukládá prošlé řádky pro příští návštěvu i export do Mapy.cz.</li>
+                        <li><strong>Offline výřez <svg class="icon inline" aria-hidden="true"><use href="icons/sprite.svg#cloud-download"></use></svg>:</strong> Stáhněte si dlaždice vybraného pole před cestou mimo signál.</li>
                     </ul>
                 </div>
                 <div>
-                    <h4 class="font-bold text-green-700 dark:text-green-400 border-b border-green-200 dark:border-green-900 mb-2 pb-1">2. Funkce aplikace</h4>
-                    <ul class="list-disc pl-5 space-y-1">
-                        <li><strong>Nález:</strong> Při přidávání nálezu si vyberete <b>GPS</b> nebo <b>Kříž</b>.</li>
-                        <li><strong>Databáze:</strong> Řaďte lokality podle abecedy nebo podle vzdálenosti (<b>Nejbližší</b>) a upravujte včetně souřadnic.</li>
-                        <li><strong>Fotky v IndexedDB:</strong> Fotografie se ukládají do samostatného úložiště IndexedDB (kapacita stovky až tisíce fotek místo 5 MB limitu).</li>
-                        <li><strong>Export:</strong> Stáhněte kompletní zálohu (včetně fotek), rychlou zálohu bez fotek nebo GPX pro Mapy.cz.</li>
-                        <li><strong>Offline:</strong> Veškeré rozhraní, ikony i styly jsou uložené offline v zařízení (online se stahují jen mapové dlaždice).</li>
+                    <h4 class="font-bold text-emerald-700 dark:text-emerald-400 border-b mb-2 pb-1">2. Podmínky „Po dešti“ &amp; Sbírka</h4>
+                    <ul class="list-disc pl-5 space-y-1.5">
+                        <li><strong>Srážky na lokalitě:</strong> V detailu lokality vidíte úhrn deště za 24/72 h a vyhodnocení, zda je oranice čerstvě omytá.</li>
+                        <li><strong>Mapy.cz &amp; Navigace:</strong> Každé místo i nález otevřete jedním klepnutím přímo v Mapy.cz nebo v navigaci.</li>
+                        <li><strong>Sbírka bez 5MB limitu:</strong> Fotky i trasy výprav jsou v IndexedDB; klepnutím na fotku otevřete celoobrazovkový prohlížeč s lupou.</li>
                     </ul>
                 </div>
             </div>
 
-            <button type="button" data-action="close-modals" class="w-full mt-6 bg-green-600 text-white py-3 rounded-xl font-bold hover:bg-green-700 shadow-lg">Rozumím</button>
+            <button type="button" data-action="close-modals" class="w-full mt-6 bg-emerald-600 text-white py-3 rounded-xl font-bold hover:bg-emerald-700 shadow-lg">Rozumím</button>
         </div>
     </div>
 
@@ -65,33 +63,33 @@
                 <svg class="icon w-5 h-5" aria-hidden="true"><use href="icons/sprite.svg#x"></use></svg>
             </button>
             <h2 id="reg-title" class="text-2xl font-bold brand-font mb-1 text-gray-800 dark:text-white pr-8"></h2>
-            <div id="reg-subtitle" class="text-xs font-bold uppercase tracking-widest text-green-600 dark:text-green-400 mb-4 border-b pb-2"></div>
-            <div class="space-y-4 text-sm text-gray-700 dark:text-gray-300 max-h-[60vh] overflow-y-auto pr-2">
-                <div class="bg-green-50 dark:bg-green-900/20 p-4 rounded-lg border-l-4 border-green-500">
-                    <h4 class="font-bold text-green-800 dark:text-green-400 mb-2 flex items-center gap-2">
+            <div id="reg-subtitle" class="text-xs font-bold uppercase tracking-widest text-emerald-600 dark:text-emerald-400 mb-4 border-b pb-2"></div>
+            <div class="space-y-4 text-sm text-gray-700 dark:text-gray-300 max-h-[58vh] overflow-y-auto pr-1">
+                <div class="callout-subtle p-4">
+                    <h4 class="font-bold text-emerald-800 dark:text-emerald-300 mb-1.5 flex items-center gap-2">
                         <svg class="icon" aria-hidden="true"><use href="icons/sprite.svg#info"></use></svg>
                         <span>Charakteristika</span>
                     </h4>
                     <p id="reg-char" class="leading-relaxed"></p>
                 </div>
                 <div>
-                    <h4 class="font-bold text-gray-800 dark:text-white mb-2 flex items-center gap-2">
+                    <h4 class="font-bold text-gray-800 dark:text-white mb-1.5 flex items-center gap-2">
                         <svg class="icon text-gray-400" aria-hidden="true"><use href="icons/sprite.svg#mountain"></use></svg>
                         <span>Geologie &amp; Výskyt</span>
                     </h4>
-                    <p id="reg-geo" class="text-gray-600 dark:text-gray-400 leading-relaxed text-justify"></p>
+                    <p id="reg-geo" class="text-gray-600 dark:text-gray-400 leading-relaxed"></p>
                 </div>
                 <div>
-                    <h4 class="font-bold text-gray-800 dark:text-white mb-2 flex items-center gap-2">
+                    <h4 class="font-bold text-gray-800 dark:text-white mb-1.5 flex items-center gap-2">
                         <svg class="icon text-gray-400" aria-hidden="true"><use href="icons/sprite.svg#history"></use></svg>
                         <span>Historie těžby</span>
                     </h4>
-                    <p id="reg-hist" class="text-gray-600 dark:text-gray-400 leading-relaxed text-justify"></p>
+                    <p id="reg-hist" class="text-gray-600 dark:text-gray-400 leading-relaxed"></p>
                 </div>
             </div>
-            <button type="button" id="btn-region-to-map" data-action="region-to-map" class="w-full mt-4 bg-green-600 text-white py-3 rounded-xl font-bold hover:bg-green-700 transition shadow-lg flex items-center justify-center gap-2">
+            <button type="button" id="btn-region-to-map" data-action="region-to-map" class="w-full mt-4 bg-emerald-600 text-white py-3 rounded-xl font-bold hover:bg-emerald-700 transition shadow-lg flex items-center justify-center gap-2">
                 <svg class="icon" aria-hidden="true"><use href="icons/sprite.svg#map"></use></svg>
-                <span>Přejít na mapu</span>
+                <span>Přejít na mapu oblasti</span>
             </button>
         </div>
     </div>
@@ -103,59 +101,137 @@
                 <svg class="icon w-6 h-6" aria-hidden="true"><use href="icons/sprite.svg#x"></use></svg>
             </button>
             <h2 id="modal-title" class="text-2xl font-bold brand-font mb-2 pr-8 text-gray-800 dark:text-white leading-tight"></h2>
-            <div id="modal-badges" class="flex gap-2 mb-4 flex-wrap"></div>
-            <div class="space-y-4 max-h-[60vh] overflow-y-auto pr-1">
-                <div class="bg-gray-50 dark:bg-gray-800 p-3 rounded-lg border-l-4 border-green-500">
-                    <p id="modal-desc" class="text-sm italic text-gray-700 dark:text-gray-300 leading-relaxed"></p>
-                    <div id="inherited-info-notice" class="hidden mt-2 text-[10px] text-green-600 dark:text-green-400 uppercase font-bold tracking-wider flex items-center gap-1">
+            <div id="modal-badges" class="flex gap-2 mb-3 flex-wrap"></div>
+
+            <div class="space-y-3.5 max-h-[58vh] overflow-y-auto pr-1">
+                <!-- Srážkový pomocník „Po dešti“ -->
+                <div id="site-weather-box" class="rounded-xl border p-3 bg-sky-50/70 dark:bg-sky-950/25 border-sky-200/80 dark:border-sky-900/50">
+                    <div class="flex items-center justify-between gap-2 mb-1">
+                        <span class="text-xs font-bold uppercase tracking-wider text-sky-800 dark:text-sky-300 flex items-center gap-1.5 whitespace-nowrap">
+                            <svg class="icon" aria-hidden="true"><use href="icons/sprite.svg#cloud-rain"></use></svg>
+                            <span>Srážky „Po dešti“</span>
+                        </span>
+                        <span id="weather-badge" class="badge whitespace-nowrap shrink-0 bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300">Zjišťuji…</span>
+                    </div>
+                    <div id="weather-metrics" class="grid grid-cols-3 gap-2 my-2 text-center hidden">
+                        <div class="bg-white/80 dark:bg-gray-900/60 rounded-lg py-1.5 px-1">
+                            <div class="text-[10px] text-gray-500 dark:text-gray-400">Za 24 h</div>
+                            <div id="weather-24h" class="text-xs font-bold tabular-nums">-</div>
+                        </div>
+                        <div class="bg-white/80 dark:bg-gray-900/60 rounded-lg py-1.5 px-1">
+                            <div class="text-[10px] text-gray-500 dark:text-gray-400">Za 72 h</div>
+                            <div id="weather-72h" class="text-xs font-bold tabular-nums">-</div>
+                        </div>
+                        <div class="bg-white/80 dark:bg-gray-900/60 rounded-lg py-1.5 px-1">
+                            <div class="text-[10px] text-gray-500 dark:text-gray-400">Výhled 24 h</div>
+                            <div id="weather-next24h" class="text-xs font-bold tabular-nums">-</div>
+                        </div>
+                    </div>
+                    <p id="weather-tip" class="text-xs text-gray-600 dark:text-gray-300 leading-snug">Načítám srážková data pro tuto lokalitu…</p>
+                </div>
+
+                <div class="callout-subtle p-3">
+                    <p id="modal-desc" class="text-sm text-gray-700 dark:text-gray-200 leading-relaxed"></p>
+                    <div id="inherited-info-notice" class="hidden mt-2 text-[10px] text-emerald-700 dark:text-emerald-400 uppercase font-bold tracking-wider flex items-center gap-1">
                         <svg class="icon" aria-hidden="true"><use href="icons/sprite.svg#bot"></use></svg>
                         <span>Data doplněna geologickým modelem</span>
                     </div>
                 </div>
-                <div class="bg-white dark:bg-gray-900 rounded-lg border border-gray-200 dark:border-gray-700 overflow-hidden">
+
+                <div class="surface-card rounded-xl overflow-hidden">
                     <table class="w-full text-sm">
-                        <tr class="border-b border-gray-100 dark:border-gray-800"><td class="p-2 text-gray-500 dark:text-gray-400 w-1/3">Barva</td><td id="val-color" class="p-2 font-medium">-</td></tr>
-                        <tr class="border-b border-gray-100 dark:border-gray-800"><td class="p-2 text-gray-500 dark:text-gray-400">Povrch</td><td id="val-texture" class="p-2 font-medium">-</td></tr>
-                        <tr class="border-b border-gray-100 dark:border-gray-800"><td class="p-2 text-gray-500 dark:text-gray-400">Sediment</td><td id="val-sediment" class="p-2 font-medium">-</td></tr>
-                        <tr class="border-b border-gray-100 dark:border-gray-800"><td class="p-2 text-gray-500 dark:text-gray-400">Tvary</td><td id="val-shape" class="p-2 font-medium">-</td></tr>
-                        <tr><td class="p-2 text-gray-500 dark:text-gray-400">Hloubka</td><td id="val-depth" class="p-2 font-medium">-</td></tr>
+                        <tr class="border-b"><td class="p-2.5 text-gray-500 dark:text-gray-400 w-1/3">Barva</td><td id="val-color" class="p-2.5 font-medium">-</td></tr>
+                        <tr class="border-b"><td class="p-2.5 text-gray-500 dark:text-gray-400">Povrch</td><td id="val-texture" class="p-2.5 font-medium">-</td></tr>
+                        <tr class="border-b"><td class="p-2.5 text-gray-500 dark:text-gray-400">Sediment</td><td id="val-sediment" class="p-2.5 font-medium">-</td></tr>
+                        <tr class="border-b"><td class="p-2.5 text-gray-500 dark:text-gray-400">Tvary</td><td id="val-shape" class="p-2.5 font-medium">-</td></tr>
+                        <tr><td class="p-2.5 text-gray-500 dark:text-gray-400">Hloubka</td><td id="val-depth" class="p-2.5 font-medium">-</td></tr>
                     </table>
                 </div>
-                <div class="flex items-center justify-between bg-gray-50 dark:bg-gray-800 px-3 py-2 rounded-lg text-xs">
-                    <span class="font-mono text-gray-600 dark:text-gray-300" id="val-coords">-</span>
-                    <button type="button" id="btn-copy-coords" data-action="copy-site-coords" class="text-green-600 dark:text-green-400 font-bold flex items-center gap-1 hover:underline">
+
+                <div class="flex items-center justify-between bg-gray-100/80 dark:bg-gray-800/70 px-3 py-2 rounded-lg text-xs">
+                    <span class="font-mono tabular-nums text-gray-700 dark:text-gray-300" id="val-coords">-</span>
+                    <button type="button" id="btn-copy-coords" data-action="copy-site-coords" class="text-emerald-700 dark:text-emerald-400 font-bold flex items-center gap-1 hover:underline">
                         <svg class="icon" aria-hidden="true"><use href="icons/sprite.svg#copy"></use></svg>
                         <span>Kopírovat</span>
                     </button>
                 </div>
+
+                <div class="grid grid-cols-2 gap-2">
+                    <a id="link-site-mapycz" href="https://mapy.cz" target="_blank" rel="noopener noreferrer" class="py-2 px-3 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/60 text-emerald-800 dark:text-emerald-300 text-xs font-bold flex items-center justify-center gap-1.5 hover:bg-emerald-100 dark:hover:bg-emerald-900/40">
+                        <svg class="icon" aria-hidden="true"><use href="icons/sprite.svg#external-link"></use></svg>
+                        <span>Otevřít v Mapy.cz</span>
+                    </a>
+                    <a id="link-site-nav" href="https://maps.google.com" target="_blank" rel="noopener noreferrer" class="py-2 px-3 rounded-lg bg-sky-50 dark:bg-sky-950/40 border border-sky-200 dark:border-sky-800/60 text-sky-800 dark:text-sky-300 text-xs font-bold flex items-center justify-center gap-1.5 hover:bg-sky-100 dark:hover:bg-sky-900/40">
+                        <svg class="icon" aria-hidden="true"><use href="icons/sprite.svg#navigation"></use></svg>
+                        <span>Navigovat</span>
+                    </a>
+                </div>
+
                 <div>
                     <h5 class="modal-section-title">Historie &amp; Kontext</h5>
-                    <p id="modal-history" class="text-sm text-gray-600 dark:text-gray-400 text-justify"></p>
+                    <p id="modal-history" class="text-sm text-gray-600 dark:text-gray-400"></p>
                 </div>
                 <div class="grid grid-cols-2 gap-3">
-                    <div class="bg-red-50 dark:bg-red-900/20 p-3 rounded border border-red-100 dark:border-red-900">
-                        <strong class="text-xs text-red-600 dark:text-red-400 flex items-center gap-1 mb-1">
+                    <div class="bg-red-50/90 dark:bg-red-950/30 p-3 rounded-xl border border-red-200/80 dark:border-red-900/60">
+                        <strong class="text-xs text-red-700 dark:text-red-400 flex items-center gap-1 mb-1">
                             <svg class="icon" aria-hidden="true"><use href="icons/sprite.svg#alert-circle"></use></svg>
                             <span>RIZIKA</span>
                         </strong>
-                        <p id="modal-risks" class="text-xs text-red-600 dark:text-red-300 leading-tight"></p>
+                        <p id="modal-risks" class="text-xs text-red-700 dark:text-red-300 leading-tight"></p>
                     </div>
-                    <div class="bg-blue-50 dark:bg-blue-900/20 p-3 rounded border border-blue-100 dark:border-blue-900">
-                        <strong class="text-xs text-blue-600 dark:text-blue-400 flex items-center gap-1 mb-1">
+                    <div class="bg-sky-50/90 dark:bg-sky-950/30 p-3 rounded-xl border border-sky-200/80 dark:border-sky-900/60">
+                        <strong class="text-xs text-sky-700 dark:text-sky-400 flex items-center gap-1 mb-1">
                             <svg class="icon" aria-hidden="true"><use href="icons/sprite.svg#search-pin"></use></svg>
                             <span>VÝSKYT</span>
                         </strong>
-                        <p id="modal-qty" class="text-xs text-blue-600 dark:text-blue-300 leading-tight"></p>
+                        <p id="modal-qty" class="text-xs text-sky-700 dark:text-sky-300 leading-tight"></p>
                     </div>
                 </div>
             </div>
-            <div class="flex gap-2 mt-4 pt-4 border-t border-gray-200 dark:border-gray-700">
-                <button type="button" id="btn-site-to-map" data-action="site-to-map" class="flex-1 bg-green-600 text-white py-3 rounded-xl font-bold text-sm hover:bg-green-700 shadow flex items-center justify-center gap-2">
+
+            <div class="flex gap-2 mt-4 pt-3 border-t">
+                <button type="button" id="btn-site-to-map" data-action="site-to-map" class="flex-1 bg-emerald-600 text-white py-3 rounded-xl font-bold text-sm hover:bg-emerald-700 shadow flex items-center justify-center gap-2">
                     <svg class="icon" aria-hidden="true"><use href="icons/sprite.svg#map-pin"></use></svg>
                     <span>Ukázat na mapě</span>
                 </button>
-                <button type="button" id="btn-edit-site" data-action="edit-site" class="w-12 bg-gray-100 dark:bg-gray-700 rounded-xl flex items-center justify-center hover:bg-gray-200 dark:hover:bg-gray-600" aria-label="Upravit lokalitu">
+                <button type="button" id="btn-edit-site" data-action="edit-site" class="w-12 bg-gray-100 dark:bg-gray-800 rounded-xl flex items-center justify-center hover:bg-gray-200 dark:hover:bg-gray-700" aria-label="Upravit lokalitu">
                     <svg class="icon text-gray-600 dark:text-white" aria-hidden="true"><use href="icons/sprite.svg#edit"></use></svg>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- === MODAL: OFFLINE MAPA VÝŘEZU === -->
+    <div id="offline-modal" class="custom-modal" role="dialog" aria-modal="true" aria-labelledby="offline-modal-title">
+        <div class="modal-box">
+            <div class="flex justify-between items-center mb-3">
+                <h3 id="offline-modal-title" class="text-lg font-bold text-gray-800 dark:text-white flex items-center gap-2">
+                    <svg class="icon text-emerald-600 dark:text-emerald-400" aria-hidden="true"><use href="icons/sprite.svg#cloud-download"></use></svg>
+                    <span>Offline mapa oblasti</span>
+                </h3>
+                <button type="button" data-action="close-modals" class="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 p-1" aria-label="Zavřít">
+                    <svg class="icon w-5 h-5" aria-hidden="true"><use href="icons/sprite.svg#x"></use></svg>
+                </button>
+            </div>
+            <p class="text-xs text-gray-600 dark:text-gray-300 leading-relaxed mb-3">
+                Uloží mapové dlaždice aktuálně zobrazeného výřezu a zvolené vrstvy (<strong id="offline-layer-name">Základní</strong>) do paměti prohlížeče pro pohyb v terénu bez signálu.
+            </p>
+            <div class="surface-card rounded-xl p-3 mb-3 text-xs space-y-1.5">
+                <div class="flex justify-between"><span class="text-gray-500 dark:text-gray-400">Dlaždic k uložení ve výřezu:</span><strong id="offline-plan-count" class="tabular-nums">0</strong></div>
+                <div class="flex justify-between"><span class="text-gray-500 dark:text-gray-400">Celkem uloženo v zařízení:</span><strong id="offline-cached-count" class="tabular-nums">0 dlaždic</strong></div>
+            </div>
+            <div id="offline-progress-wrap" class="hidden mb-3">
+                <div class="flex justify-between text-xs mb-1">
+                    <span id="offline-progress-label">Stahuji…</span>
+                    <span id="offline-progress-pct" class="font-bold tabular-nums">0 %</span>
+                </div>
+                <div class="stat-bar-track"><div id="offline-progress-bar" class="stat-bar-fill" style="width: 0%"></div></div>
+            </div>
+            <div class="flex gap-2">
+                <button type="button" id="btn-clear-tiles" data-action="clear-offline-tiles" class="py-2.5 px-3 bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 rounded-xl text-xs font-bold hover:bg-gray-200 dark:hover:bg-gray-700">Smazat cache</button>
+                <button type="button" id="btn-download-tiles" data-action="download-offline-tiles" class="flex-1 py-2.5 px-4 bg-emerald-600 text-white rounded-xl text-xs font-bold hover:bg-emerald-700 shadow flex items-center justify-center gap-1.5">
+                    <svg class="icon" aria-hidden="true"><use href="icons/sprite.svg#download"></use></svg>
+                    <span>Stáhnout výřez offline</span>
                 </button>
             </div>
         </div>
@@ -171,18 +247,18 @@
                 <select id="site-type" class="field-input">
                     <option value="safe">Zelená - Chlum/Pole</option>
                     <option value="danger">Červená - Besednice/Riziko</option>
-                    <option value="west">Fialová - Západ (Vrábče)</option>
+                    <option value="west">Měděná - Západ (Vrábče)</option>
                     <option value="rare">Modrá - Vodňansko/Voda</option>
-                    <option value="moravia">Oranžová - Morava</option>
-                    <option value="cheb">Tmavě fialová - Cheb/Jiné</option>
+                    <option value="moravia">Jantarová - Morava</option>
+                    <option value="cheb">Tyrkysová - Cheb/Jiné</option>
                 </select>
 
                 <div class="pt-2 border-t">
                     <div class="flex items-center justify-between mb-1.5">
                         <span class="text-xs text-gray-500 dark:text-gray-400 font-bold uppercase">Souřadnice</span>
                         <div class="flex gap-2">
-                            <button type="button" id="btn-fill-map-center" data-action="fill-map-center" class="text-[11px] font-bold text-green-600 dark:text-green-400 hover:underline">Použít střed mapy</button>
-                            <button type="button" id="btn-fill-gps" data-action="fill-gps" class="text-[11px] font-bold text-blue-600 dark:text-blue-400 hover:underline">Použít GPS</button>
+                            <button type="button" id="btn-fill-map-center" data-action="fill-map-center" class="text-[11px] font-bold text-emerald-700 dark:text-emerald-400 hover:underline">Použít střed mapy</button>
+                            <button type="button" id="btn-fill-gps" data-action="fill-gps" class="text-[11px] font-bold text-sky-700 dark:text-sky-400 hover:underline">Použít GPS</button>
                         </div>
                     </div>
                     <div class="grid grid-cols-2 gap-2">
@@ -213,8 +289,8 @@
                 <button type="button" id="btn-delete-site" data-action="delete-site" class="w-12 py-2 bg-red-50 dark:bg-red-900/30 text-red-600 dark:text-red-400 rounded-lg font-bold hidden flex items-center justify-center" title="Smazat lokalitu" aria-label="Smazat lokalitu">
                     <svg class="icon" aria-hidden="true"><use href="icons/sprite.svg#trash"></use></svg>
                 </button>
-                <button type="button" data-action="close-modals" class="flex-1 py-2 bg-gray-100 dark:bg-gray-700 rounded-lg font-bold text-gray-600 dark:text-white">Zrušit</button>
-                <button type="button" id="btn-save-site" data-action="save-site" class="flex-1 py-2 bg-green-600 text-white rounded-lg font-bold hover:bg-green-700">ULOŽIT</button>
+                <button type="button" data-action="close-modals" class="flex-1 py-2 bg-gray-100 dark:bg-gray-800 rounded-lg font-bold text-gray-600 dark:text-white">Zrušit</button>
+                <button type="button" id="btn-save-site" data-action="save-site" class="flex-1 py-2 bg-emerald-600 text-white rounded-lg font-bold hover:bg-emerald-700">ULOŽIT</button>
             </div>
         </div>
     </div>
@@ -225,8 +301,8 @@
             <h3 class="text-xl font-bold mb-2 text-center text-gray-800 dark:text-white" id="add-modal-title">Zaevidovat nález</h3>
             <input type="hidden" id="editing-find-id">
 
-            <div id="loc-source-toggle" class="flex gap-2 mb-3 p-1 bg-gray-100 dark:bg-gray-700 rounded-lg">
-                <button type="button" id="btn-loc-gps" data-loc-source="gps" class="flex-1 py-1.5 rounded text-xs font-bold transition shadow bg-white dark:bg-gray-600 text-green-600 dark:text-green-400 flex items-center justify-center gap-1">
+            <div id="loc-source-toggle" class="flex gap-2 mb-3 p-1 bg-gray-100 dark:bg-gray-800 rounded-lg">
+                <button type="button" id="btn-loc-gps" data-loc-source="gps" class="flex-1 py-1.5 rounded text-xs font-bold transition shadow bg-white dark:bg-gray-700 text-emerald-700 dark:text-emerald-400 flex items-center justify-center gap-1">
                     <svg class="icon" aria-hidden="true"><use href="icons/sprite.svg#crosshairs"></use></svg>
                     <span>Dle GPS</span>
                 </button>
@@ -236,7 +312,7 @@
                 </button>
             </div>
 
-            <div id="location-status" class="text-[10px] text-center mb-3 p-1 bg-gray-100 dark:bg-gray-700 rounded text-green-600 font-mono">Načítám souřadnice...</div>
+            <div id="location-status" class="text-[10px] text-center mb-3 p-1.5 bg-gray-100 dark:bg-gray-800 rounded text-emerald-700 dark:text-emerald-400 font-mono">Načítám souřadnice...</div>
 
             <div class="space-y-3 max-h-[58vh] overflow-y-auto p-1">
                 <div>
@@ -246,7 +322,7 @@
                 <div class="flex gap-2">
                     <div class="w-1/2">
                         <label for="find-weight" class="text-xs text-gray-500 dark:text-gray-400 font-bold uppercase ml-1">Váha (g)</label>
-                        <input type="number" step="0.01" min="0" inputmode="decimal" id="find-weight" class="field-input" placeholder="0.0g">
+                        <input type="number" step="0.01" min="0" inputmode="decimal" id="find-weight" class="field-input tabular-nums" placeholder="0.0g">
                     </div>
                     <div class="w-1/2">
                         <label for="find-state" class="text-xs text-gray-500 dark:text-gray-400 font-bold uppercase ml-1">Stav</label>
@@ -280,7 +356,7 @@
                     <textarea id="find-note" class="field-input h-16" placeholder="Nalezeno po dešti..."></textarea>
                 </div>
                 <div class="space-y-2">
-                    <label class="flex items-center justify-center w-full p-3 border-2 border-dashed rounded-lg cursor-pointer bg-gray-50 dark:bg-gray-800 h-28 relative hover:bg-gray-100 dark:hover:bg-gray-700 transition overflow-hidden">
+                    <label class="flex items-center justify-center w-full p-3 border-2 border-dashed rounded-lg cursor-pointer bg-gray-50 dark:bg-gray-800/70 h-28 relative hover:bg-gray-100 dark:hover:bg-gray-800 transition overflow-hidden">
                         <div id="photo-placeholder" class="flex flex-col items-center text-gray-400">
                             <svg class="icon w-6 h-6" aria-hidden="true"><use href="icons/sprite.svg#camera"></use></svg>
                             <span class="text-xs mt-1">Přidat foto</span>
@@ -299,8 +375,53 @@
                 <button type="button" id="btn-delete-find" data-action="delete-current-find" class="w-12 py-3 bg-red-50 dark:bg-red-900/30 text-red-600 dark:text-red-400 rounded-lg font-bold hidden flex items-center justify-center" title="Smazat nález" aria-label="Smazat nález">
                     <svg class="icon" aria-hidden="true"><use href="icons/sprite.svg#trash"></use></svg>
                 </button>
-                <button type="button" data-action="close-modals" class="flex-1 py-3 bg-gray-100 dark:bg-gray-700 rounded-lg text-gray-600 dark:text-white font-bold">Zrušit</button>
-                <button type="button" id="btn-save-find" data-action="save-find" class="flex-1 py-3 bg-green-600 text-white rounded-lg font-bold hover:bg-green-700 shadow-lg">ULOŽIT NÁLEZ</button>
+                <button type="button" data-action="close-modals" class="flex-1 py-3 bg-gray-100 dark:bg-gray-800 rounded-lg text-gray-600 dark:text-white font-bold">Zrušit</button>
+                <button type="button" id="btn-save-find" data-action="save-find" class="flex-1 py-3 bg-emerald-600 text-white rounded-lg font-bold hover:bg-emerald-700 shadow-lg">ULOŽIT NÁLEZ</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- === MODAL: FULLSCREEN LIGHTBOX FOTEK === -->
+    <div id="lightbox-modal" class="custom-modal lightbox-overlay" role="dialog" aria-modal="true" aria-labelledby="lightbox-title">
+        <div class="lightbox-stage">
+            <div class="flex items-center justify-between px-4 py-3 bg-black/50">
+                <div class="min-w-0 pr-3">
+                    <h3 id="lightbox-title" class="text-base font-bold truncate text-white">Nález</h3>
+                    <div id="lightbox-counter" class="text-[11px] text-gray-400 tabular-nums">1 / 1</div>
+                </div>
+                <div class="flex items-center gap-2">
+                    <button type="button" id="btn-lightbox-zoom" data-action="lightbox-zoom" class="w-10 h-10 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center" aria-label="Přiblížit fotku">
+                        <svg class="icon w-5 h-5" aria-hidden="true"><use href="icons/sprite.svg#zoom-in"></use></svg>
+                    </button>
+                    <button type="button" data-action="close-modals" class="w-10 h-10 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center" aria-label="Zavřít prohlížeč">
+                        <svg class="icon w-5 h-5" aria-hidden="true"><use href="icons/sprite.svg#x"></use></svg>
+                    </button>
+                </div>
+            </div>
+
+            <div id="lightbox-touch-area" class="lightbox-img-wrap">
+                <button type="button" id="btn-lightbox-prev" data-action="lightbox-prev" class="absolute left-3 top-1/2 -translate-y-1/2 z-20 w-10 h-10 rounded-full bg-black/55 hover:bg-black/80 text-white flex items-center justify-center" aria-label="Předchozí fotka">
+                    <svg class="icon w-5 h-5" aria-hidden="true"><use href="icons/sprite.svg#chevron-left"></use></svg>
+                </button>
+                <img id="lightbox-img" alt="Fotografie nálezu" class="lightbox-img" data-action="lightbox-zoom" />
+                <button type="button" id="btn-lightbox-next" data-action="lightbox-next" class="absolute right-3 top-1/2 -translate-y-1/2 z-20 w-10 h-10 rounded-full bg-black/55 hover:bg-black/80 text-white flex items-center justify-center" aria-label="Další fotka">
+                    <svg class="icon w-5 h-5" aria-hidden="true"><use href="icons/sprite.svg#chevron-right"></use></svg>
+                </button>
+            </div>
+
+            <div class="px-4 py-3 pb-6 bg-black/75 border-t border-white/10">
+                <div id="lightbox-meta" class="text-xs font-semibold text-emerald-400 mb-1"></div>
+                <div id="lightbox-note" class="text-xs text-gray-300 line-clamp-2 mb-3"></div>
+                <div class="flex gap-2">
+                    <button type="button" id="btn-lightbox-map" data-action="lightbox-map" class="flex-1 py-2 rounded-lg bg-white/10 hover:bg-white/20 text-white text-xs font-bold flex items-center justify-center gap-1.5">
+                        <svg class="icon" aria-hidden="true"><use href="icons/sprite.svg#map-pin"></use></svg>
+                        <span>Na mapě</span>
+                    </button>
+                    <button type="button" id="btn-lightbox-edit" data-action="lightbox-edit" class="flex-1 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center justify-center gap-1.5">
+                        <svg class="icon" aria-hidden="true"><use href="icons/sprite.svg#edit"></use></svg>
+                        <span>Upravit nález</span>
+                    </button>
+                </div>
             </div>
         </div>
     </div>
@@ -311,11 +432,11 @@
             <h3 id="startup-modal-title" class="text-lg font-bold mb-2 text-gray-800 dark:text-white">Synchronizace</h3>
             <p class="text-sm opacity-75 mb-6">Chcete nahrát data ze zálohy?</p>
             <div class="flex flex-col gap-3">
-                <label class="w-full py-3 bg-green-600 text-white font-bold rounded-xl shadow cursor-pointer hover:bg-green-700 block">
+                <label class="w-full py-3 bg-emerald-600 text-white font-bold rounded-xl shadow cursor-pointer hover:bg-emerald-700 block">
                     <input type="file" id="startup-import-input" class="hidden" accept=".json,application/json">
                     Nahrát zálohu
                 </label>
-                <button type="button" data-action="close-modals" class="w-full py-3 bg-gray-100 dark:bg-gray-700 font-bold rounded-xl text-gray-600 dark:text-white">Pokračovat (Nová relace)</button>
+                <button type="button" data-action="close-modals" class="w-full py-3 bg-gray-100 dark:bg-gray-800 font-bold rounded-xl text-gray-600 dark:text-white">Pokračovat (Nová relace)</button>
             </div>
         </div>
     </div>
@@ -324,94 +445,121 @@
     <div id="backup-prompt-modal" class="custom-modal" role="dialog" aria-modal="true" aria-labelledby="backup-prompt-title">
         <div class="modal-box text-center">
             <h3 id="backup-prompt-title" class="text-lg font-bold mb-2 text-gray-800 dark:text-white">Uloženo</h3>
-            <p class="text-sm opacity-75 mb-4 text-gray-600 dark:text-gray-300">Stáhnout aktualizovanou zálohu (vč. fotek)?</p>
+            <p class="text-sm opacity-75 mb-4 text-gray-600 dark:text-gray-300">Stáhnout aktualizovanou zálohu (vč. fotek a výprav)?</p>
             <div class="flex gap-2">
-                <button type="button" data-action="close-modals" class="flex-1 py-2 bg-gray-100 dark:bg-gray-700 font-bold rounded-lg text-gray-600 dark:text-white">Ne</button>
-                <button type="button" id="btn-backup-prompt-save" data-action="backup-prompt-export" class="flex-1 py-2 bg-green-600 text-white font-bold rounded-lg shadow hover:bg-green-700">Stáhnout</button>
+                <button type="button" data-action="close-modals" class="flex-1 py-2 bg-gray-100 dark:bg-gray-800 font-bold rounded-lg text-gray-600 dark:text-white">Ne</button>
+                <button type="button" id="btn-backup-prompt-save" data-action="backup-prompt-export" class="flex-1 py-2 bg-emerald-600 text-white font-bold rounded-lg shadow hover:bg-emerald-700">Stáhnout</button>
             </div>
         </div>
     </div>
 
     <!-- === STRÁNKA: DOMŮ === -->
     <div id="page-home" class="page active p-6">
-        <header class="flex justify-between items-center mb-8 pt-4">
-            <div><h1 class="text-4xl font-bold text-green-900 dark:text-green-400 brand-font tracking-tighter">LOVEC<br>VLTAVÍNŮ</h1></div>
-            <div class="flex gap-3">
-                <button type="button" id="theme-toggle-btn" data-action="cycle-theme" class="w-10 h-10 bg-white dark:bg-gray-700 rounded-full flex items-center justify-center shadow-sm transition text-gray-600 dark:text-gray-300" aria-label="Přepnout motiv">
+        <header class="flex justify-between items-center mb-6 pt-3">
+            <div>
+                <h1 class="text-4xl font-bold text-emerald-950 dark:text-emerald-400 brand-font tracking-tight leading-none">LOVEC<br>VLTAVÍNŮ</h1>
+            </div>
+            <div class="flex gap-2.5">
+                <button type="button" id="theme-toggle-btn" data-action="cycle-theme" class="w-10 h-10 surface-card rounded-full flex items-center justify-center transition text-gray-600 dark:text-gray-300" aria-label="Přepnout motiv">
                     <svg id="theme-toggle-icon" class="icon w-5 h-5" aria-hidden="true"><use href="icons/sprite.svg#monitor"></use></svg>
                 </button>
-                <button type="button" id="btn-open-help" data-action="open-help" class="w-10 h-10 bg-green-600 dark:bg-green-900 rounded-full flex items-center justify-center text-white dark:text-green-400 shadow-sm hover:bg-green-700" aria-label="Nápověda">
+                <button type="button" id="btn-open-help" data-action="open-help" class="w-10 h-10 bg-emerald-600 dark:bg-emerald-800 rounded-full flex items-center justify-center text-white dark:text-emerald-200 shadow-sm hover:bg-emerald-700" aria-label="Nápověda">
                     <svg class="icon w-5 h-5" aria-hidden="true"><use href="icons/sprite.svg#help"></use></svg>
                 </button>
             </div>
         </header>
 
-        <div data-tab="logbook" class="bg-gradient-to-br from-gray-800 to-gray-900 text-white rounded-3xl p-6 shadow-xl mb-6 relative overflow-hidden cursor-pointer transform transition hover:scale-[1.02]">
+        <div data-tab="logbook" class="hero-mineral-card text-white rounded-3xl p-6 mb-5 relative overflow-hidden cursor-pointer transform transition hover:scale-[1.01]">
             <div class="relative z-10">
-                <p class="text-gray-400 text-xs uppercase mb-1 font-bold tracking-wider">Moje sbírka</p>
-                <div class="flex items-baseline gap-2"><h2 class="text-6xl font-bold brand-font" id="total-finds-home">0</h2><span class="opacity-60">ks</span></div>
-                <div class="mt-4 flex gap-4">
-                    <div class="text-xs"><span class="block text-gray-400">Váha</span><strong class="text-green-400" id="total-weight-home">0g</strong></div>
-                    <div class="text-xs"><span class="block text-gray-400">Poslední</span><strong class="text-white" id="last-find-date">-</strong></div>
+                <p class="text-emerald-300/80 text-xs uppercase mb-1 font-bold tracking-widest">Moje sbírka</p>
+                <div class="flex items-baseline gap-2">
+                    <h2 class="text-6xl font-bold brand-font tabular-nums" id="total-finds-home">0</h2>
+                    <span class="text-white/60 font-medium">ks</span>
+                </div>
+                <div class="mt-4 pt-3 border-t border-white/10 grid grid-cols-4 gap-2 text-xs">
+                    <div><span class="block text-white/50 text-[11px]">Váha</span><strong class="text-emerald-400 tabular-nums" id="total-weight-home">0g</strong></div>
+                    <div><span class="block text-white/50 text-[11px]">Rekord</span><strong class="text-amber-300 tabular-nums" id="max-weight-home">-</strong></div>
+                    <div><span class="block text-white/50 text-[11px]">Výpravy</span><strong class="text-sky-300 tabular-nums" id="total-tracks-home">0 m</strong></div>
+                    <div><span class="block text-white/50 text-[11px]">Poslední</span><strong class="text-white tabular-nums" id="last-find-date">-</strong></div>
                 </div>
             </div>
-            <svg class="icon absolute right-[-20px] bottom-[-25px] w-36 h-36 opacity-10 text-white rotate-12" aria-hidden="true"><use href="icons/sprite.svg#pencil"></use></svg>
+            <svg class="icon absolute right-[-16px] bottom-[-22px] w-36 h-36 opacity-[0.07] text-emerald-300 rotate-12" aria-hidden="true"><use href="icons/sprite.svg#gem"></use></svg>
         </div>
 
-        <div class="grid grid-cols-2 gap-4 mt-6 mb-8">
-            <div data-tab="map" class="bg-green-600 text-white p-5 rounded-2xl shadow-lg shadow-green-200 dark:shadow-none cursor-pointer transform transition hover:scale-[1.02]">
-                <svg class="icon w-8 h-8 mb-2 opacity-90" aria-hidden="true"><use href="icons/sprite.svg#map"></use></svg>
-                <div class="font-bold text-lg">Jít na Mapu</div>
+        <div class="grid grid-cols-2 gap-3.5 mb-7">
+            <div data-tab="map" class="bg-emerald-600 hover:bg-emerald-700 text-white p-5 rounded-2xl shadow-md cursor-pointer transform transition active:scale-[0.98]">
+                <svg class="icon w-7 h-7 mb-2 opacity-95" aria-hidden="true"><use href="icons/sprite.svg#map"></use></svg>
+                <div class="font-bold text-lg leading-tight">Terénní mapa</div>
+                <div class="text-xs text-emerald-100/80 mt-0.5">Radar, GPS &amp; stopař</div>
             </div>
-            <div data-tab="list" class="bg-white dark:bg-gray-800 p-5 rounded-2xl shadow-lg shadow-gray-200 dark:shadow-none border border-gray-200 dark:border-gray-700 cursor-pointer transform transition hover:scale-[1.02]">
-                <svg class="icon w-8 h-8 mb-2 text-green-600 dark:text-green-400" aria-hidden="true"><use href="icons/sprite.svg#list"></use></svg>
-                <div class="font-bold text-lg text-gray-800 dark:text-white">Databáze</div>
+            <div data-tab="list" class="surface-card p-5 rounded-2xl cursor-pointer transform transition active:scale-[0.98]">
+                <svg class="icon w-7 h-7 mb-2 text-emerald-600 dark:text-emerald-400" aria-hidden="true"><use href="icons/sprite.svg#list"></use></svg>
+                <div class="font-bold text-lg text-gray-800 dark:text-white leading-tight">Databáze</div>
+                <div class="text-xs text-gray-500 dark:text-gray-400 mt-0.5">199 nalezišť &amp; deště</div>
             </div>
         </div>
 
-        <h3 class="font-bold text-gray-700 dark:text-gray-300 mb-4 text-lg border-b border-gray-200 dark:border-gray-700 pb-2">Průvodce oblastmi</h3>
-        <div class="space-y-3 pb-20">
-            <div data-region="besednice" class="bg-white dark:bg-gray-800 p-4 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 flex items-center justify-between cursor-pointer">
+        <h3 class="font-bold text-gray-700 dark:text-gray-300 mb-3.5 text-lg border-b pb-2">Průvodce oblastmi</h3>
+        <div class="space-y-2.5 pb-20">
+            <div data-region="besednice" class="surface-card p-3.5 rounded-xl flex items-center justify-between cursor-pointer hover:opacity-95">
                 <div class="flex items-center gap-3">
-                    <div class="w-8 h-8 rounded-full bg-red-100 dark:bg-red-900/50 flex items-center justify-center text-red-600"><svg class="icon" aria-hidden="true"><use href="icons/sprite.svg#alert-triangle"></use></svg></div>
-                    <div><h4 class="font-bold text-gray-800 dark:text-white text-sm">Besednicko</h4></div>
+                    <div class="w-9 h-9 rounded-full bg-red-100 dark:bg-red-950/60 flex items-center justify-center text-red-600 dark:text-red-400"><svg class="icon" aria-hidden="true"><use href="icons/sprite.svg#alert-triangle"></use></svg></div>
+                    <div>
+                        <h4 class="font-bold text-gray-800 dark:text-white text-sm">Besednicko</h4>
+                        <p class="text-[11px] text-gray-500 dark:text-gray-400">Legendární ježci ve slíncích</p>
+                    </div>
                 </div>
-                <svg class="icon text-gray-300" aria-hidden="true"><use href="icons/sprite.svg#chevron-right"></use></svg>
+                <svg class="icon text-gray-400" aria-hidden="true"><use href="icons/sprite.svg#chevron-right"></use></svg>
             </div>
-            <div data-region="chlum" class="bg-white dark:bg-gray-800 p-4 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 flex items-center justify-between cursor-pointer">
+            <div data-region="chlum" class="surface-card p-3.5 rounded-xl flex items-center justify-between cursor-pointer hover:opacity-95">
                 <div class="flex items-center gap-3">
-                    <div class="w-8 h-8 rounded-full bg-green-100 dark:bg-green-900/50 flex items-center justify-center text-green-600"><svg class="icon" aria-hidden="true"><use href="icons/sprite.svg#leaf"></use></svg></div>
-                    <div><h4 class="font-bold text-gray-800 dark:text-white text-sm">Chlumsko</h4></div>
+                    <div class="w-9 h-9 rounded-full bg-emerald-100 dark:bg-emerald-950/60 flex items-center justify-center text-emerald-600 dark:text-emerald-400"><svg class="icon" aria-hidden="true"><use href="icons/sprite.svg#leaf"></use></svg></div>
+                    <div>
+                        <h4 class="font-bold text-gray-800 dark:text-white text-sm">Chlumsko</h4>
+                        <p class="text-[11px] text-gray-500 dark:text-gray-400">Nejbohatší polní a štěrková naleziště</p>
+                    </div>
                 </div>
-                <svg class="icon text-gray-300" aria-hidden="true"><use href="icons/sprite.svg#chevron-right"></use></svg>
+                <svg class="icon text-gray-400" aria-hidden="true"><use href="icons/sprite.svg#chevron-right"></use></svg>
             </div>
-            <div data-region="west" class="bg-white dark:bg-gray-800 p-4 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 flex items-center justify-between cursor-pointer">
+            <div data-region="west" class="surface-card p-3.5 rounded-xl flex items-center justify-between cursor-pointer hover:opacity-95">
                 <div class="flex items-center gap-3">
-                    <div class="w-8 h-8 rounded-full bg-purple-100 dark:bg-purple-900/50 flex items-center justify-center text-purple-600"><svg class="icon" aria-hidden="true"><use href="icons/sprite.svg#layers"></use></svg></div>
-                    <div><h4 class="font-bold text-gray-800 dark:text-white text-sm">Západ (Vrábče/Křemže)</h4></div>
+                    <div class="w-9 h-9 rounded-full bg-orange-100 dark:bg-orange-950/60 flex items-center justify-center text-orange-700 dark:text-orange-300"><svg class="icon" aria-hidden="true"><use href="icons/sprite.svg#layers"></use></svg></div>
+                    <div>
+                        <h4 class="font-bold text-gray-800 dark:text-white text-sm">Západ (Vrábče/Křemže)</h4>
+                        <p class="text-[11px] text-gray-500 dark:text-gray-400">Ploché a vrstvené kusy z vysokých teras</p>
+                    </div>
                 </div>
-                <svg class="icon text-gray-300" aria-hidden="true"><use href="icons/sprite.svg#chevron-right"></use></svg>
+                <svg class="icon text-gray-400" aria-hidden="true"><use href="icons/sprite.svg#chevron-right"></use></svg>
             </div>
-            <div data-region="rare" class="bg-white dark:bg-gray-800 p-4 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 flex items-center justify-between cursor-pointer">
+            <div data-region="rare" class="surface-card p-3.5 rounded-xl flex items-center justify-between cursor-pointer hover:opacity-95">
                 <div class="flex items-center gap-3">
-                    <div class="w-8 h-8 rounded-full bg-blue-100 dark:bg-blue-900/50 flex items-center justify-center text-blue-600"><svg class="icon" aria-hidden="true"><use href="icons/sprite.svg#droplet"></use></svg></div>
-                    <div><h4 class="font-bold text-gray-800 dark:text-white text-sm">Vodňansko a Písecko</h4></div>
+                    <div class="w-9 h-9 rounded-full bg-sky-100 dark:bg-sky-950/60 flex items-center justify-center text-sky-700 dark:text-sky-300"><svg class="icon" aria-hidden="true"><use href="icons/sprite.svg#droplet"></use></svg></div>
+                    <div>
+                        <h4 class="font-bold text-gray-800 dark:text-white text-sm">Vodňansko a Písecko</h4>
+                        <p class="text-[11px] text-gray-500 dark:text-gray-400">Sametové vodově zbarvené unikáty</p>
+                    </div>
                 </div>
-                <svg class="icon text-gray-300" aria-hidden="true"><use href="icons/sprite.svg#chevron-right"></use></svg>
+                <svg class="icon text-gray-400" aria-hidden="true"><use href="icons/sprite.svg#chevron-right"></use></svg>
             </div>
-            <div data-region="moravia" class="bg-white dark:bg-gray-800 p-4 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 flex items-center justify-between cursor-pointer">
+            <div data-region="moravia" class="surface-card p-3.5 rounded-xl flex items-center justify-between cursor-pointer hover:opacity-95">
                 <div class="flex items-center gap-3">
-                    <div class="w-8 h-8 rounded-full bg-yellow-100 dark:bg-yellow-900/50 flex items-center justify-center text-yellow-600"><svg class="icon" aria-hidden="true"><use href="icons/sprite.svg#box"></use></svg></div>
-                    <div><h4 class="font-bold text-gray-800 dark:text-white text-sm">Morava</h4></div>
+                    <div class="w-9 h-9 rounded-full bg-amber-100 dark:bg-amber-950/60 flex items-center justify-center text-amber-700 dark:text-amber-300"><svg class="icon" aria-hidden="true"><use href="icons/sprite.svg#box"></use></svg></div>
+                    <div>
+                        <h4 class="font-bold text-gray-800 dark:text-white text-sm">Morava</h4>
+                        <p class="text-[11px] text-gray-500 dark:text-gray-400">Velké tmavé valouny z teras Jihlavy a Oslavy</p>
+                    </div>
                 </div>
-                <svg class="icon text-gray-300" aria-hidden="true"><use href="icons/sprite.svg#chevron-right"></use></svg>
+                <svg class="icon text-gray-400" aria-hidden="true"><use href="icons/sprite.svg#chevron-right"></use></svg>
             </div>
-            <div data-region="cheb" class="bg-white dark:bg-gray-800 p-4 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 flex items-center justify-between cursor-pointer">
+            <div data-region="cheb" class="surface-card p-3.5 rounded-xl flex items-center justify-between cursor-pointer hover:opacity-95">
                 <div class="flex items-center gap-3">
-                    <div class="w-8 h-8 rounded-full bg-fuchsia-100 dark:bg-fuchsia-900/50 flex items-center justify-center text-fuchsia-700 dark:text-fuchsia-400"><svg class="icon" aria-hidden="true"><use href="icons/sprite.svg#sparkles"></use></svg></div>
-                    <div><h4 class="font-bold text-gray-800 dark:text-white text-sm">Ostatní / Chebsko</h4></div>
+                    <div class="w-9 h-9 rounded-full bg-teal-100 dark:bg-teal-950/60 flex items-center justify-center text-teal-700 dark:text-teal-300"><svg class="icon" aria-hidden="true"><use href="icons/sprite.svg#sparkles"></use></svg></div>
+                    <div>
+                        <h4 class="font-bold text-gray-800 dark:text-white text-sm">Ostatní / Chebsko</h4>
+                        <p class="text-[11px] text-gray-500 dark:text-gray-400">Okrajové a historické výskyty</p>
+                    </div>
                 </div>
-                <svg class="icon text-gray-300" aria-hidden="true"><use href="icons/sprite.svg#chevron-right"></use></svg>
+                <svg class="icon text-gray-400" aria-hidden="true"><use href="icons/sprite.svg#chevron-right"></use></svg>
             </div>
         </div>
     </div>
@@ -420,19 +568,50 @@
     <div id="page-map" class="page h-full p-0 relative">
         <div id="map-container"><div id="map"></div></div>
 
-        <div id="radar-panel" class="radar-panel hidden">
-            <svg id="radar-icon" class="icon text-green-600 dark:text-green-400" aria-hidden="true"><use href="icons/sprite.svg#radar"></use></svg>
+        <button type="button" id="radar-panel" data-action="radar-open-nearest" class="radar-panel hidden" title="Otevřít nejbližší lokalitu">
+            <span id="radar-arrow" class="radar-arrow-wrap">
+                <svg class="icon w-3 h-3" aria-hidden="true"><use href="icons/sprite.svg#arrow-up"></use></svg>
+            </span>
             <span id="radar-text">Hledám...</span>
+        </button>
+
+        <div class="search-overlay">
+            <svg class="icon opacity-50" aria-hidden="true"><use href="icons/sprite.svg#search"></use></svg>
+            <input type="text" id="map-search" class="search-input" placeholder="Hledat lokalitu nebo nález...">
+        </div>
+
+        <!-- Živý panel výpravy (GPS stopař česání pole) -->
+        <div id="track-hud" class="track-hud hidden">
+            <div class="flex items-center gap-2.5 min-w-0">
+                <span id="track-dot" class="track-dot shrink-0"></span>
+                <div class="min-w-0">
+                    <div class="flex items-center gap-2 text-xs font-bold tabular-nums">
+                        <span id="track-hud-time">00:00</span>
+                        <span class="text-white/40">•</span>
+                        <span id="track-hud-dist" class="text-amber-300">0 m</span>
+                    </div>
+                    <div class="text-[10px] text-gray-300 flex items-center gap-1 truncate">
+                        <span id="track-hud-status">Záznam trasy</span>
+                        <span id="wakelock-badge" class="hidden text-emerald-400 inline-flex items-center gap-0.5">
+                            · <svg class="icon w-2.5 h-2.5" aria-hidden="true"><use href="icons/sprite.svg#zap"></use></svg> displej zap.
+                        </span>
+                    </div>
+                </div>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+                <button type="button" id="btn-track-pause" data-action="track-pause-resume" class="px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white text-xs font-bold flex items-center gap-1" title="Pozastavit / Pokračovat">
+                    <svg id="track-pause-icon" class="icon w-3.5 h-3.5" aria-hidden="true"><use href="icons/sprite.svg#pause"></use></svg>
+                </button>
+                <button type="button" id="btn-track-finish" data-action="track-finish" class="px-2.5 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-600 text-gray-950 text-xs font-bold flex items-center gap-1" title="Ukončit a uložit výpravu">
+                    <svg class="icon w-3.5 h-3.5" aria-hidden="true"><use href="icons/sprite.svg#square"></use></svg>
+                    <span>Uložit</span>
+                </button>
+            </div>
         </div>
 
         <div id="crosshair" class="map-crosshair">
             <svg class="icon crosshair-icon" aria-hidden="true"><use href="icons/sprite.svg#plus"></use></svg>
             <div class="crosshair-label">ZAMĚŘIT ZDE</div>
-        </div>
-
-        <div class="search-overlay">
-            <svg class="icon opacity-50" aria-hidden="true"><use href="icons/sprite.svg#search"></use></svg>
-            <input type="text" id="map-search" class="search-input" placeholder="Hledat...">
         </div>
 
         <button type="button" id="btn-stop-gps" data-action="stop-gps" class="gps-stop-pill hidden" title="Vypnout sledování GPS">
@@ -441,10 +620,17 @@
         </button>
 
         <div class="map-controls">
-            <button type="button" id="btn-layers" data-action="toggle-layers" class="map-btn" title="Změnit mapu" aria-label="Změnit mapu">
+            <button type="button" id="btn-layers" data-action="toggle-layers" class="map-btn" title="Přepnout mapový podklad" aria-label="Přepnout mapový podklad">
                 <svg class="icon" aria-hidden="true"><use href="icons/sprite.svg#layers"></use></svg>
+                <span id="layer-badge" class="map-btn-badge">OSM</span>
             </button>
-            <button type="button" id="btn-ruler" data-action="toggle-ruler" class="map-btn" title="Měření" aria-label="Měření">
+            <button type="button" id="btn-offline-tiles" data-action="open-offline-modal" class="map-btn" title="Stáhnout výřez mapy offline" aria-label="Stáhnout výřez mapy offline">
+                <svg class="icon" aria-hidden="true"><use href="icons/sprite.svg#cloud-download"></use></svg>
+            </button>
+            <button type="button" id="btn-track" data-action="toggle-track" class="map-btn" title="GPS stopař výpravy (česání pole)" aria-label="GPS stopař výpravy">
+                <svg class="icon" aria-hidden="true"><use href="icons/sprite.svg#route"></use></svg>
+            </button>
+            <button type="button" id="btn-ruler" data-action="toggle-ruler" class="map-btn" title="Měření vzdálenosti" aria-label="Měření vzdálenosti">
                 <svg class="icon" aria-hidden="true"><use href="icons/sprite.svg#ruler"></use></svg>
             </button>
             <button type="button" id="btn-locate" data-action="locate-user" class="map-btn map-btn-locate" title="Moje poloha" aria-label="Moje poloha">
@@ -458,16 +644,16 @@
 
     <!-- === STRÁNKA: DATABÁZE === -->
     <div id="page-list" class="page p-4">
-        <div class="flex justify-between items-center mb-3 sticky top-0 bg-[#ecfdf5] dark:bg-[#111827] py-2 z-20">
+        <div class="flex justify-between items-center mb-3 sticky top-0 bg-[#eef6f1]/95 dark:bg-[#111827]/95 backdrop-blur py-2 z-20">
             <div>
-                <h2 class="text-2xl font-bold brand-font text-gray-800 dark:text-white">Seznam</h2>
-                <div class="text-xs opacity-60">Celkem: <span id="db-total-count">0</span></div>
+                <h2 class="text-2xl font-bold brand-font text-gray-800 dark:text-white">Seznam nalezišť</h2>
+                <div class="text-xs opacity-60">Celkem: <span id="db-total-count" class="tabular-nums">0</span></div>
             </div>
             <div class="flex gap-2">
-                <button type="button" id="btn-reset-db" data-action="reset-db" class="bg-gray-200 dark:bg-gray-700 text-gray-600 dark:text-gray-300 px-3 py-2 rounded-lg text-xs font-bold border border-gray-300 dark:border-gray-600 hover:bg-gray-300 dark:hover:bg-gray-600 flex items-center" title="Resetovat tovární data" aria-label="Resetovat tovární data">
+                <button type="button" id="btn-reset-db" data-action="reset-db" class="surface-card text-gray-600 dark:text-gray-300 px-3 py-2 rounded-lg text-xs font-bold flex items-center" title="Resetovat tovární data" aria-label="Resetovat tovární data">
                     <svg class="icon" aria-hidden="true"><use href="icons/sprite.svg#refresh"></use></svg>
                 </button>
-                <button type="button" id="btn-new-site" data-action="new-site" class="bg-white dark:bg-gray-800 text-green-700 dark:text-green-400 px-3 py-2 rounded-lg text-xs font-bold border border-green-200 dark:border-green-900 shadow-sm hover:bg-gray-50 dark:hover:bg-gray-700 flex items-center gap-1">
+                <button type="button" id="btn-new-site" data-action="new-site" class="surface-card text-emerald-700 dark:text-emerald-400 px-3 py-2 rounded-lg text-xs font-bold flex items-center gap-1">
                     <svg class="icon" aria-hidden="true"><use href="icons/sprite.svg#plus"></use></svg>
                     <span>Vlastní</span>
                 </button>
@@ -478,63 +664,120 @@
             <option value="all">Všechny oblasti</option>
             <option value="safe">Chlum a okolí (Zelená)</option>
             <option value="danger">Besednicko (Červená)</option>
-            <option value="west">Západ/Vrábče (Fialová)</option>
-            <option value="moravia">Morava (Oranžová)</option>
+            <option value="west">Západ/Vrábče (Měděná)</option>
+            <option value="moravia">Morava (Jantarová)</option>
             <option value="rare">Vodňansko (Modrá)</option>
             <option value="cheb">Ostatní / Chebsko</option>
         </select>
 
-        <div class="flex gap-1 p-1 bg-gray-200/80 dark:bg-gray-800 rounded-lg mb-2" role="group" aria-label="Řazení lokalit">
+        <div class="flex gap-1 p-1 bg-gray-200/75 dark:bg-gray-800/90 rounded-lg mb-2" role="group" aria-label="Řazení lokalit">
             <button type="button" data-sort="default" class="sort-btn active">Výchozí</button>
             <button type="button" data-sort="az" class="sort-btn">A–Z</button>
             <button type="button" data-sort="nearest" class="sort-btn">Nejbližší</button>
         </div>
-        <div id="sort-ref-label" class="hidden text-[11px] text-green-700 dark:text-green-400 font-medium mb-2 px-1"></div>
+        <div id="sort-ref-label" class="hidden text-[11px] text-emerald-700 dark:text-emerald-400 font-medium mb-2 px-1"></div>
 
         <input type="text" id="list-search-input" placeholder="Hledat název..." class="field-input mb-4">
-        <div id="sites-list-container" class="space-y-3 pb-20"></div>
+        <div id="sites-list-container" class="space-y-2.5 pb-20"></div>
     </div>
 
-    <!-- === STRÁNKA: ZÁPISNÍK === -->
-    <div id="page-logbook" class="page p-6">
-        <div class="flex justify-between items-center mb-2">
+    <!-- === STRÁNKA: ZÁPISNÍK (NÁLEZY / VÝPRAVY / STATISTIKY) === -->
+    <div id="page-logbook" class="page p-5">
+        <div class="flex justify-between items-center mb-1.5">
             <h2 class="text-2xl font-bold brand-font text-gray-800 dark:text-white">Zápisník</h2>
-            <div class="flex gap-1">
-                <button type="button" id="btn-view-list" data-view="list" class="p-2 rounded bg-green-600 text-white text-xs" aria-label="Seznam">
+            <div id="logbook-view-toggle" class="flex gap-1">
+                <button type="button" id="btn-view-list" data-view="list" class="p-2 rounded-lg bg-emerald-600 text-white text-xs" aria-label="Seznam">
                     <svg class="icon" aria-hidden="true"><use href="icons/sprite.svg#list"></use></svg>
                 </button>
-                <button type="button" id="btn-view-gallery" data-view="gallery" class="p-2 rounded bg-gray-200 dark:bg-gray-700 text-gray-600 dark:text-gray-300 text-xs" aria-label="Galerie">
+                <button type="button" id="btn-view-gallery" data-view="gallery" class="p-2 rounded-lg bg-gray-200 dark:bg-gray-800 text-gray-600 dark:text-gray-300 text-xs" aria-label="Galerie">
                     <svg class="icon" aria-hidden="true"><use href="icons/sprite.svg#grid"></use></svg>
                 </button>
             </div>
         </div>
-        <div id="storage-indicator" class="text-[10px] font-mono text-right mb-4 text-gray-500 dark:text-gray-400">Úložiště: počítám…</div>
+        <div id="storage-indicator" class="text-[10px] font-mono text-right mb-3 text-gray-500 dark:text-gray-400">Úložiště: počítám…</div>
 
-        <div class="grid grid-cols-2 gap-2 mb-6">
-            <div class="bg-white dark:bg-gray-800 p-3 rounded-xl border border-green-100 dark:border-gray-700 shadow-sm flex flex-col gap-2">
-                <button type="button" id="btn-export-full" data-action="export-full" class="w-full bg-green-50 dark:bg-green-900/30 text-green-700 dark:text-green-400 py-2 px-2 rounded-lg text-xs font-bold flex items-center justify-center gap-1">
-                    <svg class="icon" aria-hidden="true"><use href="icons/sprite.svg#download"></use></svg>
-                    <span>Záloha (vč. fotek)</span>
-                </button>
-                <button type="button" id="btn-export-light" data-action="export-light" class="w-full bg-gray-50 dark:bg-gray-700 text-gray-600 dark:text-gray-300 py-1.5 px-2 rounded-lg text-[11px] font-bold flex items-center justify-center gap-1">
-                    <svg class="icon" aria-hidden="true"><use href="icons/sprite.svg#download"></use></svg>
-                    <span>Rychlá (bez fotek)</span>
-                </button>
-            </div>
-            <div class="bg-white dark:bg-gray-800 p-3 rounded-xl border border-blue-100 dark:border-blue-900 shadow-sm flex flex-col gap-2 justify-center">
-                <label class="w-full bg-gray-50 dark:bg-gray-700 text-gray-600 dark:text-gray-300 py-2 px-2 rounded-lg text-xs font-bold text-center cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-600 flex items-center justify-center gap-1">
-                    <svg class="icon" aria-hidden="true"><use href="icons/sprite.svg#upload"></use></svg>
-                    <span>Načíst zálohu</span>
-                    <input type="file" id="import-file-input" class="hidden" accept=".json,application/json">
-                </label>
-                <button type="button" id="btn-export-gpx" data-action="export-gpx" class="w-full bg-blue-50 dark:bg-blue-900/30 text-blue-700 dark:text-blue-400 py-1.5 px-2 rounded-lg text-xs font-bold flex items-center justify-center gap-1">
-                    <svg class="icon" aria-hidden="true"><use href="icons/sprite.svg#route"></use></svg>
-                    <span>Export GPX (Mapy.cz)</span>
-                </button>
-            </div>
+        <!-- Podzáložky Zápisníku -->
+        <div class="flex gap-1 p-1 bg-gray-200/75 dark:bg-gray-800/90 rounded-xl mb-4" role="tablist" aria-label="Sekce zápisníku">
+            <button type="button" id="subtab-finds" data-logbook-tab="finds" class="subtab-btn active">
+                <svg class="icon" aria-hidden="true"><use href="icons/sprite.svg#gem"></use></svg>
+                <span>Nálezy</span>
+            </button>
+            <button type="button" id="subtab-tracks" data-logbook-tab="tracks" class="subtab-btn">
+                <svg class="icon" aria-hidden="true"><use href="icons/sprite.svg#route"></use></svg>
+                <span>Výpravy</span>
+            </button>
+            <button type="button" id="subtab-stats" data-logbook-tab="stats" class="subtab-btn">
+                <svg class="icon" aria-hidden="true"><use href="icons/sprite.svg#bar-chart"></use></svg>
+                <span>Statistiky</span>
+            </button>
         </div>
 
-        <div id="logbook-list" class="space-y-3 pb-20"></div>
+        <!-- SEKCE 1: NÁLEZY -->
+        <div id="logbook-section-finds">
+            <div class="grid grid-cols-2 gap-2 mb-4">
+                <div class="surface-card p-3 rounded-xl flex flex-col gap-2">
+                    <button type="button" id="btn-export-full" data-action="export-full" class="w-full bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 py-2 px-2 rounded-lg text-xs font-bold flex items-center justify-center gap-1">
+                        <svg class="icon" aria-hidden="true"><use href="icons/sprite.svg#download"></use></svg>
+                        <span>Záloha (vč. fotek)</span>
+                    </button>
+                    <button type="button" id="btn-export-light" data-action="export-light" class="w-full bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 py-1.5 px-2 rounded-lg text-[11px] font-bold flex items-center justify-center gap-1">
+                        <svg class="icon" aria-hidden="true"><use href="icons/sprite.svg#download"></use></svg>
+                        <span>Rychlá (bez fotek)</span>
+                    </button>
+                </div>
+                <div class="surface-card p-3 rounded-xl flex flex-col gap-2 justify-center">
+                    <label class="w-full bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 py-2 px-2 rounded-lg text-xs font-bold text-center cursor-pointer hover:opacity-90 flex items-center justify-center gap-1">
+                        <svg class="icon" aria-hidden="true"><use href="icons/sprite.svg#upload"></use></svg>
+                        <span>Načíst zálohu</span>
+                        <input type="file" id="import-file-input" class="hidden" accept=".json,application/json">
+                    </label>
+                    <button type="button" id="btn-export-gpx" data-action="export-gpx" class="w-full bg-sky-50 dark:bg-sky-950/50 text-sky-700 dark:text-sky-300 py-1.5 px-2 rounded-lg text-xs font-bold flex items-center justify-center gap-1">
+                        <svg class="icon" aria-hidden="true"><use href="icons/sprite.svg#route"></use></svg>
+                        <span>Export GPX (Mapy.cz)</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Hledání a filtrování nálezů -->
+            <div id="find-filter-bar" class="space-y-2 mb-4">
+                <input type="text" id="find-search-input" class="field-input" placeholder="Hledat v nálezech (název, poznámka, lokalita)…">
+                <div class="grid grid-cols-2 gap-2">
+                    <select id="find-state-filter" class="field-input text-xs">
+                        <option value="all">Všechny stavy</option>
+                        <option value="Celotvar">Celotvar</option>
+                        <option value="Úlomek">Úlomek</option>
+                        <option value="Fragment">Fragment</option>
+                        <option value="Šperk">Šperk</option>
+                    </select>
+                    <select id="find-sort-select" class="field-input text-xs">
+                        <option value="newest">Od nejnovějších</option>
+                        <option value="heaviest">Od nejtěžších (g)</option>
+                    </select>
+                </div>
+            </div>
+
+            <div id="logbook-list" class="space-y-3 pb-20"></div>
+        </div>
+
+        <!-- SEKCE 2: VÝPRAVY (GPS STOPAŘ) -->
+        <div id="logbook-section-tracks" class="hidden pb-20">
+            <div class="surface-card p-4 rounded-2xl mb-4 flex items-center justify-between gap-3">
+                <div>
+                    <div class="font-bold text-sm text-gray-800 dark:text-white">GPS stopař „česání pole“</div>
+                    <div class="text-xs text-gray-500 dark:text-gray-400">Zaznamenejte si na mapě prošlé řádky a exportujte trasu do Mapy.cz.</div>
+                </div>
+                <button type="button" id="btn-start-track-from-log" data-action="start-track-and-map" class="shrink-0 py-2.5 px-3.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-gray-950 text-xs font-bold flex items-center gap-1.5 shadow-sm">
+                    <svg class="icon" aria-hidden="true"><use href="icons/sprite.svg#play"></use></svg>
+                    <span>Spustit</span>
+                </button>
+            </div>
+            <div id="tracks-list" class="space-y-2.5"></div>
+        </div>
+
+        <!-- SEKCE 3: STATISTIKY SBÍRKY -->
+        <div id="logbook-section-stats" class="hidden pb-20 space-y-4">
+            <div id="stats-container"></div>
+        </div>
     </div>
 
     <nav class="bottom-nav" aria-label="Hlavní navigace">

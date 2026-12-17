@@ -1,7 +1,7 @@
-// Bezpečná sanitizace, validace, zpětně kompatibilní import záloh a export JSON / GPX
+// Bezpečná sanitizace, validace, zpětně kompatibilní import záloh a export JSON / GPX (nálezy + trasy)
 
 import { SITE_TYPES } from './data.js';
-import { isValidCoord } from './geo.js';
+import { computeTrackDistance, isValidCoord } from './geo.js';
 
 const SAFE_DATA_IMAGE_RE = /^data:image\/(jpeg|jpg|png|webp);base64,([A-Za-z0-9+/=\s]+)$/i;
 
@@ -107,10 +107,49 @@ export function sanitizeFind(raw, fallbackId) {
         color: raw.color ? String(raw.color).trim() : 'Lahvově zelená',
         shape: raw.shape ? String(raw.shape).trim() : '',
         note: raw.note ? String(raw.note).trim() : '',
+        nearestSite: raw.nearestSite ? String(raw.nearestSite).trim() : '',
         hasPhoto: Boolean(inlineImage || (!blockedImage && raw.hasPhoto === true))
     };
 
     return { find, inlineImage, blockedImage };
+}
+
+export function sanitizeTrack(raw, fallbackId) {
+    if (!raw || typeof raw !== 'object' || !Array.isArray(raw.points)) return null;
+    const points = [];
+    for (const pt of raw.points) {
+        const lat = Array.isArray(pt) ? pt[0] : pt?.lat;
+        const lng = Array.isArray(pt) ? pt[1] : pt?.lng;
+        const ts = Array.isArray(pt) ? pt[2] : pt?.t;
+        if (!isValidCoord(lat, lng)) continue;
+        const cleanPt = [Number(Number(lat).toFixed(6)), Number(Number(lng).toFixed(6))];
+        if (Number.isFinite(Number(ts)) && Number(ts) > 0) cleanPt.push(Math.trunc(Number(ts)));
+        points.push(cleanPt);
+    }
+    if (points.length < 2) return null;
+
+    const rawId = Number(raw.id);
+    const id = Number.isFinite(rawId) && rawId > 0 ? Math.trunc(rawId) : fallbackId;
+    const distanceM = Number.isFinite(Number(raw.distanceM)) && Number(raw.distanceM) >= 0
+        ? Math.round(Number(raw.distanceM))
+        : Math.round(computeTrackDistance(points));
+    const durationSec = Number.isFinite(Number(raw.durationSec)) && Number(raw.durationSec) >= 0
+        ? Math.round(Number(raw.durationSec))
+        : 0;
+
+    return {
+        id,
+        name: String(raw.name ?? 'Výprava').trim() || 'Výprava',
+        date: raw.date ? String(raw.date).trim() : new Date(id).toLocaleDateString('cs-CZ'),
+        startedAt: Number.isFinite(Number(raw.startedAt)) ? Math.trunc(Number(raw.startedAt)) : id,
+        endedAt: Number.isFinite(Number(raw.endedAt)) ? Math.trunc(Number(raw.endedAt)) : id + durationSec * 1000,
+        durationSec,
+        distanceM,
+        nearestSite: raw.nearestSite ? String(raw.nearestSite).trim() : '',
+        findsCount: Number.isFinite(Number(raw.findsCount)) && Number(raw.findsCount) >= 0 ? Math.trunc(Number(raw.findsCount)) : 0,
+        visibleOnMap: raw.visibleOnMap !== false,
+        points
+    };
 }
 
 function isLikelyFindRecord(item) {
@@ -125,6 +164,7 @@ export function parseBackupPayload(jsonText, nowBase = Date.now()) {
 
     let rawSites = null;
     let rawFinds = null;
+    let rawTracks = null;
 
     if (Array.isArray(parsed)) {
         const hasFindLike = parsed.some(isLikelyFindRecord);
@@ -133,6 +173,7 @@ export function parseBackupPayload(jsonText, nowBase = Date.now()) {
     } else if (parsed && typeof parsed === 'object') {
         if (Array.isArray(parsed.sites)) rawSites = parsed.sites;
         if (Array.isArray(parsed.finds)) rawFinds = parsed.finds;
+        if (Array.isArray(parsed.tracks)) rawTracks = parsed.tracks;
     }
 
     let skippedCount = 0;
@@ -173,7 +214,23 @@ export function parseBackupPayload(jsonText, nowBase = Date.now()) {
         });
     }
 
-    return { sites, finds, inlinePhotos, blockedImages, skippedCount };
+    let tracks = null;
+    if (rawTracks !== null) {
+        tracks = [];
+        const usedTrackIds = new Set();
+        rawTracks.forEach((item, ix) => {
+            const clean = sanitizeTrack(item, nowBase + 10000 + ix);
+            if (!clean) {
+                skippedCount++;
+                return;
+            }
+            while (usedTrackIds.has(clean.id)) clean.id++;
+            usedTrackIds.add(clean.id);
+            tracks.push(clean);
+        });
+    }
+
+    return { sites, finds, tracks, inlinePhotos, blockedImages, skippedCount };
 }
 
 export function formatSafeIsoTime(ts) {
@@ -184,22 +241,42 @@ export function formatSafeIsoTime(ts) {
     return d.toISOString();
 }
 
-export function buildGpx(finds) {
-    const valid = Array.isArray(finds) ? finds.filter((f) => f && isValidCoord(f.lat, f.lng)) : [];
-    let gpx = `<?xml version="1.0" encoding="UTF-8" standalone="no" ?>\n<gpx xmlns="http://www.topografix.com/GPX/1/1" version="1.1" creator="Lovec Vltavinu"><metadata><name>Moje nálezy</name></metadata>`;
-    for (const f of valid) {
+export function buildGpx(finds = [], tracks = []) {
+    const validFinds = Array.isArray(finds) ? finds.filter((f) => f && isValidCoord(f.lat, f.lng)) : [];
+    const validTracks = Array.isArray(tracks)
+        ? tracks.filter((t) => t && Array.isArray(t.points) && t.points.length >= 2)
+        : [];
+
+    let gpx = `<?xml version="1.0" encoding="UTF-8" standalone="no" ?>\n<gpx xmlns="http://www.topografix.com/GPX/1/1" version="1.1" creator="Lovec Vltavinu"><metadata><name>Moje nálezy a výpravy</name></metadata>`;
+
+    for (const f of validFinds) {
         const iso = formatSafeIsoTime(f.id);
         const timeTag = iso ? `<time>${iso}</time>` : '';
         const weightLabel = f.weight ? `${f.weight}g` : '?g';
-        const extra = [weightLabel, f.state || '', f.color || ''].filter(Boolean).join(', ');
+        const extra = [weightLabel, f.state || '', f.color || '', f.nearestSite ? `oblast: ${f.nearestSite}` : ''].filter(Boolean).join(', ');
         const desc = `${f.note || ''} (${extra})`.trim();
         gpx += `\n<wpt lat="${Number(f.lat)}" lon="${Number(f.lng)}">${timeTag}<name>${esc(f.customName || 'Nález')}</name><desc>${esc(desc)}</desc></wpt>`;
     }
+
+    for (const t of validTracks) {
+        gpx += `\n<trk><name>${esc(t.name || 'Výprava')}</name><trkseg>`;
+        for (const pt of t.points) {
+            const lat = Array.isArray(pt) ? pt[0] : pt?.lat;
+            const lng = Array.isArray(pt) ? pt[1] : pt?.lng;
+            const ts = Array.isArray(pt) ? pt[2] : pt?.t;
+            if (!isValidCoord(lat, lng)) continue;
+            const iso = formatSafeIsoTime(ts);
+            const timeTag = iso ? `<time>${iso}</time>` : '';
+            gpx += `\n<trkpt lat="${Number(lat)}" lon="${Number(lng)}">${timeTag}</trkpt>`;
+        }
+        gpx += `\n</trkseg></trk>`;
+    }
+
     gpx += '\n</gpx>';
     return gpx;
 }
 
-export function buildBackupObject({ sites = null, finds = [], photoDataUrls = null, includeSites = true }) {
+export function buildBackupObject({ sites = null, finds = [], tracks = null, photoDataUrls = null, includeSites = true }) {
     const exportedFinds = finds.map((f) => {
         const copy = { ...f };
         delete copy.image;
@@ -224,5 +301,6 @@ export function buildBackupObject({ sites = null, finds = [], photoDataUrls = nu
     };
     if (includeSites && Array.isArray(sites)) payload.sites = sites;
     payload.finds = exportedFinds;
+    if (Array.isArray(tracks) && tracks.length) payload.tracks = tracks;
     return payload;
 }

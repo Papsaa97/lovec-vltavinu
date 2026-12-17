@@ -4,31 +4,33 @@
 @source "../js/**/*.js";
 
 @theme {
-    --color-gray-750: #2d3748;
-    --color-gray-850: #1a202c;
+    --color-gray-750: #28342f;
+    --color-gray-850: #16201c;
     --font-sans: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
     --font-brand: 'Rajdhani', 'DIN Alternate', 'Segoe UI', system-ui, sans-serif;
 }
 
 @layer base {
     *, ::before, ::after {
-        border-color: #e5e7eb;
+        border-color: #e2ebe6;
     }
 
     html.dark *, html.dark ::before, html.dark ::after {
-        border-color: #374151;
+        border-color: #26342e;
     }
 
     body {
         font-family: var(--font-sans);
-        background-color: #ecfdf5;
-        color: #064e3b;
+        background-color: #eef6f1;
+        background-image: radial-gradient(125% 65% at 50% -10%, #d8efe2 0%, #eef6f1 62%);
+        color: #083324;
         height: 100vh;
         height: 100dvh;
         display: flex;
         flex-direction: column;
         overflow: hidden;
         overscroll-behavior: none;
+        -webkit-font-smoothing: antialiased;
     }
 
     html.theme-transitions body {
@@ -37,12 +39,17 @@
 
     html.dark body {
         background-color: #111827;
-        color: #e5e7eb;
+        background-image: radial-gradient(125% 60% at 50% -10%, #132820 0%, #111827 62%);
+        color: #e5ece8;
     }
 
     h1, h2, h3, .brand-font {
         font-family: var(--font-brand);
     }
+}
+
+.tabular-nums {
+    font-variant-numeric: tabular-nums;
 }
 
 /* SVG IKONY */
@@ -60,9 +67,13 @@
     pointer-events: none;
 }
 
-/* TMAVÝ REŽIM MAPY – invertuje pouze OSM dlaždice, nikdy ne satelitní snímky */
+/* TMAVÝ REŽIM MAPY – invertuje pouze OSM a topo dlaždice, NIKDY satelitní snímky Esri */
 html.dark .osm-tiles {
     filter: invert(100%) hue-rotate(180deg) brightness(95%) contrast(90%);
+}
+
+html.dark .topo-tiles {
+    filter: invert(92%) hue-rotate(180deg) brightness(92%) contrast(92%);
 }
 
 /* Oprava Tailwind v4 preflightu pro dlaždice Leafletu */
@@ -70,14 +81,44 @@ html.dark .osm-tiles {
     max-width: none !important;
 }
 
+/* PREMIOVÁ KARTA SBÍRKY (MINERÁLNÍ SKLO VLTAVÍNU) */
+.hero-mineral-card {
+    background: linear-gradient(145deg, #0d2b1f 0%, #111e19 58%, #0a1411 100%);
+    box-shadow: 0 14px 32px -10px rgba(6, 46, 30, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(52, 211, 153, 0.16);
+}
+
+.surface-card {
+    background-color: #ffffff;
+    border: 1px solid #e2ebe6;
+    box-shadow: 0 2px 10px rgba(6, 46, 30, 0.04);
+}
+
+html.dark .surface-card {
+    background-color: #1a2421;
+    border-color: #2a3933;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.22);
+}
+
+.callout-subtle {
+    background-color: rgba(236, 253, 245, 0.8);
+    border: 1px solid rgba(167, 243, 208, 0.8);
+    border-radius: 0.75rem;
+}
+
+html.dark .callout-subtle {
+    background-color: rgba(16, 42, 32, 0.55);
+    border-color: rgba(45, 90, 71, 0.6);
+}
+
 /* FORMULÁŘOVÉ VSTUPY */
 .field-input {
     width: 100%;
-    padding: 0.5rem 0.65rem;
-    border-radius: 0.5rem;
-    border: 1px solid #d1d5db;
-    background-color: #f9fafb;
-    color: #111827;
+    padding: 0.52rem 0.7rem;
+    border-radius: 0.6rem;
+    border: 1px solid #cbd8d1;
+    background-color: #f8fbf9;
+    color: #0f1f18;
     font-size: 0.875rem;
     outline: none;
     transition: border-color 0.15s, background-color 0.15s;
@@ -85,16 +126,21 @@ html.dark .osm-tiles {
 
 .field-input:focus {
     border-color: #16a34a;
+    background-color: #ffffff;
 }
 
 html.dark .field-input {
     background-color: #111827;
-    border-color: #4b5563;
-    color: #f3f4f6;
+    border-color: #374841;
+    color: #f3f6f4;
+}
+
+html.dark .field-input:focus {
+    border-color: #34d399;
 }
 
 html.dark .field-input::placeholder {
-    color: #9ca3af;
+    color: #8fa199;
 }
 
 /* MAPA KONTEJNER */
@@ -109,42 +155,105 @@ html.dark .field-input::placeholder {
     width: 100%;
 }
 
-/* RADAR */
+/* RADAR S AZIMUTEM */
 .radar-panel {
     position: absolute;
     top: 10px;
     left: 50%;
     transform: translateX(-50%);
     z-index: 3000;
-    background: rgba(255, 255, 255, 0.92);
-    backdrop-filter: blur(4px);
-    padding: 6px 12px;
-    border-radius: 20px;
+    background: rgba(255, 255, 255, 0.94);
+    backdrop-filter: blur(8px);
+    padding: 6px 13px;
+    border-radius: 9999px;
     font-size: 12px;
     font-weight: 700;
-    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.15);
-    border: 1px solid rgba(0, 0, 0, 0.1);
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.14);
+    border: 1px solid rgba(6, 78, 59, 0.12);
     white-space: nowrap;
-    display: flex;
+    display: inline-flex;
     align-items: center;
-    gap: 6px;
-    color: #1f2937;
+    gap: 7px;
+    color: #14261e;
+    cursor: pointer;
+    transition: transform 0.12s;
+}
+
+.radar-panel:active {
+    transform: translateX(-50%) scale(0.97);
 }
 
 html.dark .radar-panel {
-    background: rgba(31, 41, 55, 0.92);
-    color: #f3f4f6;
+    background: rgba(24, 36, 32, 0.94);
+    color: #f1f5f3;
     border-color: rgba(255, 255, 255, 0.12);
 }
 
 .radar-dist {
-    color: #16a34a;
+    color: #15803d;
     font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
     font-size: 13px;
+    font-variant-numeric: tabular-nums;
 }
 
 html.dark .radar-dist {
     color: #4ade80;
+}
+
+.radar-arrow-wrap {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 18px;
+    height: 18px;
+    border-radius: 9999px;
+    background: rgba(22, 163, 74, 0.14);
+    color: #15803d;
+    transition: transform 0.2s ease-out;
+}
+
+html.dark .radar-arrow-wrap {
+    background: rgba(74, 222, 128, 0.16);
+    color: #4ade80;
+}
+
+/* PANEL ŽIVÉ VÝPRAVY (GPS STOPAŘ) */
+.track-hud {
+    position: absolute;
+    top: 104px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 90%;
+    max-width: 400px;
+    z-index: 3000;
+    background: rgba(15, 28, 23, 0.94);
+    color: #f8faf9;
+    backdrop-filter: blur(8px);
+    border: 1px solid rgba(245, 158, 11, 0.4);
+    border-radius: 16px;
+    padding: 8px 12px;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.track-hud.hidden {
+    display: none;
+}
+
+.track-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 9999px;
+    background: #f59e0b;
+    box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.25);
+}
+
+.track-dot.paused {
+    background: #9ca3af;
+    box-shadow: none;
 }
 
 /* ZAMĚŘOVACÍ KŘÍŽ */
@@ -186,27 +295,28 @@ html.dark .radar-dist {
 /* OVLÁDACÍ PRVKY MAPY */
 .map-controls {
     position: absolute;
-    bottom: calc(90px + env(safe-area-inset-bottom));
-    right: 16px;
+    bottom: calc(82px + env(safe-area-inset-bottom));
+    right: 14px;
     z-index: 3000;
     display: flex;
     flex-direction: column;
-    gap: 12px;
+    gap: 9px;
     pointer-events: auto;
 }
 
 .map-btn {
-    width: 52px;
-    height: 52px;
-    border-radius: 16px;
-    background: #ffffff;
-    border: none;
-    box-shadow: 0 4px 15px rgba(0, 0, 0, 0.28);
+    position: relative;
+    width: 48px;
+    height: 48px;
+    border-radius: 15px;
+    background: rgba(255, 255, 255, 0.96);
+    border: 1px solid rgba(0, 0, 0, 0.06);
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.22);
     display: flex;
     align-items: center;
     justify-content: center;
-    font-size: 1.35rem;
-    color: #333333;
+    font-size: 1.25rem;
+    color: #26332d;
     cursor: pointer;
     transition: transform 0.1s, background-color 0.2s;
 }
@@ -215,40 +325,66 @@ html.dark .radar-dist {
     transform: scale(0.92);
 }
 
-.map-btn.active-tool {
-    background: #16a34a;
-    color: #ffffff;
+.map-btn-badge {
+    position: absolute;
+    bottom: 2px;
+    right: 3px;
+    font-size: 8px;
+    font-weight: 800;
+    letter-spacing: 0.02em;
+    line-height: 1;
+    padding: 1px 3px;
+    border-radius: 4px;
+    background: rgba(6, 78, 59, 0.12);
+    color: #065f46;
 }
 
-html.dark .map-btn {
-    background: #374151;
-    color: #ffffff;
+html.dark .map-btn-badge {
+    background: rgba(255, 255, 255, 0.14);
+    color: #d1fae5;
 }
 
+.map-btn.active-tool,
 html.dark .map-btn.active-tool {
     background: #16a34a;
     color: #ffffff;
 }
 
+.map-btn.track-recording,
+html.dark .map-btn.track-recording {
+    background: #d97706;
+    color: #ffffff;
+    box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.32), 0 4px 14px rgba(0, 0, 0, 0.28);
+}
+
+html.dark .map-btn {
+    background: rgba(31, 43, 38, 0.96);
+    border-color: rgba(255, 255, 255, 0.1);
+    color: #f3f6f4;
+}
+
 .map-btn.map-btn-primary,
 html.dark .map-btn.map-btn-primary {
+    width: 52px;
+    height: 52px;
     background: #16a34a;
     color: #ffffff;
+    font-size: 1.4rem;
 }
 
 .map-btn.map-btn-locate {
-    color: #2563eb;
+    color: #0284c7;
 }
 
 html.dark .map-btn.map-btn-locate {
-    color: #60a5fa;
+    color: #38bdf8;
 }
 
 .map-btn.map-btn-locate.gps-active,
 html.dark .map-btn.map-btn-locate.gps-active {
-    background: #2563eb;
+    background: #0284c7;
     color: #ffffff;
-    box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.35), 0 4px 15px rgba(0, 0, 0, 0.32);
+    box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.32), 0 4px 15px rgba(0, 0, 0, 0.32);
 }
 
 .gps-stop-pill {
@@ -256,7 +392,7 @@ html.dark .map-btn.map-btn-locate.gps-active {
     bottom: calc(64px + env(safe-area-inset-bottom));
     left: 12px;
     z-index: 3000;
-    background: rgba(37, 99, 235, 0.94);
+    background: rgba(2, 132, 199, 0.94);
     color: #ffffff;
     border: 1px solid rgba(255, 255, 255, 0.25);
     border-radius: 9999px;
@@ -280,19 +416,20 @@ html.dark .map-btn.map-btn-locate.gps-active {
     bottom: 0;
     left: 0;
     width: 100%;
-    background: rgba(255, 255, 255, 0.98);
-    border-top: 1px solid #e5e7eb;
+    background: rgba(255, 255, 255, 0.96);
+    backdrop-filter: blur(10px);
+    border-top: 1px solid #dce6e0;
     display: flex;
     justify-content: space-around;
-    padding: 10px 0;
-    padding-bottom: max(10px, env(safe-area-inset-bottom));
+    padding: 9px 0;
+    padding-bottom: max(9px, env(safe-area-inset-bottom));
     z-index: 5000;
-    box-shadow: 0 -4px 20px rgba(0, 0, 0, 0.05);
+    box-shadow: 0 -4px 20px rgba(0, 0, 0, 0.04);
 }
 
 html.dark .bottom-nav {
-    background: rgba(31, 41, 55, 0.98);
-    border-color: #374151;
+    background: rgba(20, 30, 26, 0.96);
+    border-color: #26342e;
 }
 
 .nav-item {
@@ -300,17 +437,19 @@ html.dark .bottom-nav {
     flex-direction: column;
     align-items: center;
     gap: 3px;
-    color: #9ca3af;
+    color: #7c8d85;
     font-size: 0.7rem;
+    font-weight: 500;
     cursor: pointer;
     background: transparent;
     border: none;
-    padding: 2px 10px;
+    padding: 2px 12px;
+    transition: color 0.15s, transform 0.15s;
 }
 
 .nav-item.active {
-    color: #16a34a;
-    transform: scale(1.04);
+    color: #15803d;
+    transform: translateY(-1px);
     font-weight: 700;
 }
 
@@ -319,8 +458,8 @@ html.dark .nav-item.active {
 }
 
 .nav-item .icon {
-    width: 1.35rem;
-    height: 1.35rem;
+    width: 1.3rem;
+    height: 1.3rem;
 }
 
 /* STRÁNKY */
@@ -328,7 +467,7 @@ html.dark .nav-item.active {
     display: none;
     height: 100%;
     overflow-y: auto;
-    padding-bottom: 100px;
+    padding-bottom: 104px;
     position: relative;
     z-index: 10;
 }
@@ -337,17 +476,17 @@ html.dark .nav-item.active {
     display: block;
 }
 
-/* MODALY */
+/* MODALY (BOTTOM-SHEET NA MOBILU, CENTROVANÝ DIALOG NA DESKTOPU) */
 .custom-modal {
     position: fixed;
     inset: 0;
-    background: rgba(0, 0, 0, 0.8);
-    backdrop-filter: blur(3px);
+    background: rgba(5, 12, 9, 0.78);
+    backdrop-filter: blur(4px);
     z-index: 6000;
     display: none;
     align-items: center;
     justify-content: center;
-    padding: 20px;
+    padding: 18px;
 }
 
 .custom-modal.open {
@@ -355,35 +494,99 @@ html.dark .nav-item.active {
 }
 
 .custom-modal.open .modal-box {
-    animation: modalPop 0.16s ease-out;
+    animation: modalPop 0.18s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .modal-box {
     background: #ffffff;
-    color: #1f2937;
+    color: #182620;
     width: 100%;
-    max-width: 420px;
-    border-radius: 20px;
+    max-width: 440px;
+    border-radius: 22px;
     padding: 22px;
-    box-shadow: 0 10px 40px rgba(0, 0, 0, 0.5);
+    box-shadow: 0 14px 44px rgba(0, 0, 0, 0.45);
     max-height: 88vh;
     overflow-y: auto;
 }
 
 html.dark .modal-box {
-    background: #1f2937;
-    border: 1px solid #374151;
-    color: #f3f4f6;
+    background: #18231f;
+    border: 1px solid #2b3c35;
+    color: #eef3f0;
+}
+
+@media (max-width: 520px) {
+    .custom-modal:not(.lightbox-overlay) {
+        align-items: flex-end;
+        padding: 0;
+    }
+
+    .custom-modal:not(.lightbox-overlay) .modal-box {
+        max-width: 100%;
+        border-radius: 24px 24px 0 0;
+        padding: 18px 20px calc(22px + env(safe-area-inset-bottom));
+        max-height: 90vh;
+    }
+
+    .custom-modal:not(.lightbox-overlay) .modal-box::before {
+        content: "";
+        display: block;
+        width: 38px;
+        height: 4px;
+        border-radius: 9999px;
+        background: rgba(120, 138, 130, 0.35);
+        margin: 0 auto 12px;
+    }
+}
+
+/* FULLSCREEN LIGHTBOX FOTEK */
+.lightbox-overlay {
+    background: rgba(3, 7, 6, 0.96);
+    padding: 0;
+    z-index: 6800;
+}
+
+.lightbox-stage {
+    width: 100%;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    color: #f3f6f4;
+}
+
+.lightbox-img-wrap {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: auto;
+    position: relative;
+    padding: 8px;
+}
+
+.lightbox-img {
+    max-width: 100%;
+    max-height: 100%;
+    object-fit: contain;
+    border-radius: 10px;
+    transition: transform 0.2s ease;
+}
+
+.lightbox-img.zoomed {
+    transform: scale(2);
+    cursor: zoom-out;
 }
 
 .modal-section-title {
     font-weight: 700;
     text-transform: uppercase;
-    font-size: 0.75rem;
-    color: #16a34a;
+    font-size: 0.72rem;
+    color: #15803d;
     margin-top: 12px;
     margin-bottom: 4px;
-    letter-spacing: 0.05em;
+    letter-spacing: 0.06em;
 }
 
 html.dark .modal-section-title {
@@ -393,23 +596,26 @@ html.dark .modal-section-title {
 /* VYHLEDÁVÁNÍ NA MAPĚ */
 .search-overlay {
     position: absolute;
-    top: 56px;
+    top: 52px;
     left: 50%;
     transform: translateX(-50%);
     width: 90%;
     max-width: 400px;
     z-index: 3000;
-    background: #ffffff;
-    color: #1f2937;
-    border-radius: 50px;
+    background: rgba(255, 255, 255, 0.95);
+    backdrop-filter: blur(8px);
+    color: #182620;
+    border-radius: 9999px;
     padding: 8px 15px;
-    box-shadow: 0 4px 15px rgba(0, 0, 0, 0.12);
+    border: 1px solid rgba(6, 78, 59, 0.1);
+    box-shadow: 0 4px 15px rgba(0, 0, 0, 0.11);
     display: flex;
     align-items: center;
 }
 
 html.dark .search-overlay {
-    background: #1f2937;
+    background: rgba(24, 36, 32, 0.95);
+    border-color: rgba(255, 255, 255, 0.1);
     color: #ffffff;
 }
 
@@ -423,40 +629,48 @@ html.dark .search-overlay {
     color: inherit;
 }
 
-/* ŘAZENÍ V DATABÁZI */
-.sort-btn {
+/* SEGMENTOVANÉ PŘEPÍNAČE (ŘAZENÍ & ZÁPISNÍK) */
+.sort-btn,
+.subtab-btn {
     flex: 1;
-    padding: 0.4rem 0.5rem;
-    border-radius: 0.5rem;
-    font-size: 0.75rem;
+    padding: 0.44rem 0.5rem;
+    border-radius: 0.55rem;
+    font-size: 0.76rem;
     font-weight: 700;
     background: transparent;
-    color: #6b7280;
+    color: #5c6f66;
     border: none;
     cursor: pointer;
     transition: background-color 0.15s, color 0.15s;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
 }
 
-html.dark .sort-btn {
-    color: #9ca3af;
+html.dark .sort-btn,
+html.dark .subtab-btn {
+    color: #96a89f;
 }
 
-.sort-btn.active {
+.sort-btn.active,
+.subtab-btn.active {
     background: #ffffff;
-    color: #16a34a;
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+    color: #15803d;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.09);
 }
 
-html.dark .sort-btn.active {
-    background: #374151;
+html.dark .sort-btn.active,
+html.dark .subtab-btn.active {
+    background: #273731;
     color: #4ade80;
 }
 
-/* ŠTÍTKY (BADGES) */
+/* ŠTÍTKY (BADGES – BEZ FIALOVÉ V DARK MODU) */
 .badge {
     padding: 3px 8px;
     border-radius: 6px;
-    font-size: 0.7rem;
+    font-size: 0.69rem;
     font-weight: 700;
     text-transform: uppercase;
     display: inline-flex;
@@ -464,12 +678,39 @@ html.dark .sort-btn.active {
     gap: 4px;
 }
 
-.badge-danger { background: #fee2e2; color: #991b1b; border: 1px solid #fca5a5; }
-.badge-safe { background: #dcfce7; color: #166534; border: 1px solid #86efac; }
-.badge-rare { background: #e0f2fe; color: #075985; border: 1px solid #7dd3fc; }
+.badge-danger  { background: #fee2e2; color: #991b1b; border: 1px solid #fca5a5; }
+.badge-safe    { background: #dcfce7; color: #166534; border: 1px solid #86efac; }
+.badge-rare    { background: #e0f2fe; color: #075985; border: 1px solid #7dd3fc; }
 .badge-moravia { background: #fef3c7; color: #92400e; border: 1px solid #fcd34d; }
-.badge-west { background: #f3e8ff; color: #6b21a8; border: 1px solid #d8b4fe; }
-.badge-cheb { background: #fae8ff; color: #86198f; border: 1px solid #f0abfc; }
+.badge-west    { background: #ffedd5; color: #9a3412; border: 1px solid #fdba74; }
+.badge-cheb    { background: #ccfbf1; color: #115e59; border: 1px solid #5eead4; }
+
+html.dark .badge-danger  { background: rgba(153, 27, 27, 0.32); color: #fca5a5; border-color: rgba(248, 113, 113, 0.35); }
+html.dark .badge-safe    { background: rgba(22, 101, 52, 0.32); color: #86efac; border-color: rgba(74, 222, 128, 0.35); }
+html.dark .badge-rare    { background: rgba(7, 89, 133, 0.35); color: #7dd3fc; border-color: rgba(56, 189, 248, 0.35); }
+html.dark .badge-moravia { background: rgba(146, 64, 14, 0.34); color: #fcd34d; border-color: rgba(251, 191, 36, 0.35); }
+html.dark .badge-west    { background: rgba(154, 52, 18, 0.34); color: #fdba74; border-color: rgba(251, 146, 60, 0.35); }
+html.dark .badge-cheb    { background: rgba(17, 94, 89, 0.36); color: #5eead4; border-color: rgba(45, 212, 191, 0.35); }
+
+/* STATISTICKÉ PRUHY */
+.stat-bar-track {
+    width: 100%;
+    height: 7px;
+    border-radius: 9999px;
+    background: #e5ede8;
+    overflow: hidden;
+}
+
+html.dark .stat-bar-track {
+    background: #25342e;
+}
+
+.stat-bar-fill {
+    height: 100%;
+    border-radius: 9999px;
+    background: linear-gradient(90deg, #16a34a 0%, #34d399 100%);
+    transition: width 0.3s ease;
+}
 
 /* TOAST */
 .toast {
@@ -478,17 +719,18 @@ html.dark .sort-btn.active {
     bottom: calc(114px + env(safe-area-inset-bottom));
     transform: translateX(-50%) translateY(20px);
     z-index: 7000;
-    background: rgba(17, 24, 39, 0.95);
+    background: rgba(14, 24, 20, 0.96);
     color: #f9fafb;
     padding: 10px 16px;
     border-radius: 12px;
-    font-size: 0.85rem;
+    font-size: 0.84rem;
     max-width: 90%;
     text-align: center;
-    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.3);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+    border: 1px solid rgba(255, 255, 255, 0.08);
     opacity: 0;
     pointer-events: none;
-    transition: opacity 0.25s, transform 0.25s;
+    transition: opacity 0.22s, transform 0.22s;
 }
 
 .toast.show {
@@ -506,6 +748,6 @@ html.dark .sort-btn.active {
 }
 
 @keyframes modalPop {
-    from { transform: translateY(6px) scale(0.98); }
+    from { transform: translateY(10px) scale(0.985); }
     to { transform: none; }
 }

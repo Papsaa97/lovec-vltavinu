@@ -1,17 +1,17 @@
 # Lovec Vltavínů
 
-Mobilní webová aplikace (PWA) pro hledače vltavínů: mapa 199 známých nalezišť v Čechách a na Moravě, průvodce oblastmi a osobní zápisník nálezů s GPS polohou a fotkami uloženými v **IndexedDB**.
+Terénní mobilní webová aplikace (PWA) pro hledače vltavínů: mapa 199 známých nalezišť v Čechách a na Moravě, GPS stopař „česání pole“, srážkový přehled „Po dešti“, offline stažení mapových výřezů a osobní zápisník nálezů s fotkami v **IndexedDB**.
 
 ## Funkce
 
-- **Mapa** – 199 výchozích lokalit barevně podle oblasti, turistická i satelitní vrstva (satelit se v tmavém režimu neinvertuje), hledání podle názvu
-- **Radar** – vzdálenost k nejbližší lokalitě od vaší polohy (nebo od středu mapy)
-- **GPS** – průběžné sledování polohy s kruhem přesnosti, šetřením baterie na pozadí a možností sledování kdykoli vypnout
-- **Pravítko** – měření vzdálenosti mezi dvěma body
-- **Zápisník** – nálezy s váhou, stavem, barvou, tvarem, poznámkou a fotkou (v **IndexedDB** jako binární `Blob`), zobrazení seznam i galerie, snadné odebrání fotky
-- **Databáze** – detail lokalit (geologie, hloubka, historie, rizika), řazení `Výchozí` / `A–Z` / `Nejbližší` se vzdálenostmi, vlastní lokality a editace včetně souřadnic
-- **Záloha** – kompletní JSON export (včetně fotek z IndexedDB), rychlý JSON export bez fotek, zpětně kompatibilní import s validací a export do GPX pro Mapy.cz
-- **100 % offline UI** – styly (předkompilovaný Tailwind v4), Leaflet 1.9.4 i vektorové SVG ikony jsou uložené lokálně bez závislosti na runtime CDN (online se stahují jen mapové dlaždice)
+- **Mapa & 3 vrstvy** – 199 výchozích lokalit barevně podle oblasti, **Základní (OSM)**, **Satelitní (Esri)** a **Vrstevnicová (OpenTopoMap)** vrstva pro čtení říčních teras
+- **Směrový radar** – vzdálenost, otočená směrová šipka a světová strana (azimut) k nejbližší lokalitě s okamžitým proklikem na detail
+- **GPS stopař výprav („česání pole“) & Wake Lock** – živý záznam trasy přímo na mapě, počítadlo km a času, držení zapnutého displeje (`Wake Lock`), historie prošlých tras v IndexedDB a export celé stopy i nálezů do GPX pro **Mapy.cz**
+- **Offline stažení výřezu pole** – uložení mapových dlaždic zvolené oblasti do Cache Storage před cestou mimo mobilní signál
+- **Podmínky „Po dešti“** – bezklíčový přehled úhrnu srážek za 24 h / 72 h a výhledu na 24 h (Open-Meteo) s vyhodnocením omytí oranice přímo pro souřadnice lokality (s čistým offline fallbackem)
+- **Mapy.cz & Navigace** – přímé otevření každé lokality i nálezu v Mapy.cz nebo v navigaci
+- **Zápisník, Statistiky & Lightbox** – vyhledávání a filtrování nálezů, automatické přiřazení nejbližší lokality, celoobrazovkový prohlížeč fotek s lupou a swipe posunem, rekordy a grafy rozložení sbírky
+- **100 % offline UI** – předkompilovaný Tailwind CSS v4, lokální Leaflet 1.9.4 a vektorové SVG ikony bez závislosti na runtime CDN
 
 ## Spuštění
 
@@ -25,28 +25,28 @@ Pak otevřete <http://localhost:8000>. Pro použití v terénu stačí soubory n
 
 ## Data a úložiště
 
-- **Fotografie** se ukládají jako komprimované JPEG soubory (`Blob`) do **IndexedDB** (`lovecVltavinuDB`), takže kapacita není omezena 5 MB limitem `localStorage`. Starší fotky z `localStorage` se při prvním spuštění automaticky přesunou do IndexedDB.
+- **Fotografie a trasy výprav** se ukládají do **IndexedDB** (`lovecVltavinuDB` v2: stores `photos` a `tracks`), takže kapacita není omezena 5 MB limitem `localStorage`.
 - **Metadata nálezů, upravené lokality a nastavení** zůstávají v `localStorage`.
-- Smazáním dat prohlížeče (nebo na iOS po delší nečinnosti webu, který není přidaný na plochu) o data přijdete – proto aplikace po změnách nabízí stažení zálohy.
+- Smazáním dat prohlížeče o lokální data přijdete – proto aplikace po změnách nabízí stažení přenosné JSON zálohy (včetně fotek i výprav) nebo export do GPX.
 
 ## Vývoj a testy
 
 ```bash
 npm install
-npm run build:css   # přegeneruje assets/styles.css z assets/tailwind.input.css
-npm run check       # syntaktická kontrola modulů + unit testy (node --test)
-python3 tests/e2e.spec.py  # E2E testy v Chromiu (Playwright, včetně offline SW a IndexedDB)
+npm run build:css          # přegeneruje assets/styles.css z assets/tailwind.input.css
+npm run check              # syntaktická kontrola modulů + unit testy (node --test)
+python3 tests/e2e.spec.py  # E2E testy v Chromiu (Playwright, vč. offline SW, IndexedDB, stopaře a počasí)
 ```
 
 ## Struktura souborů
 
 | Soubor / Složka | Účel |
 | --- | --- |
-| `index.html` | HTML kostra aplikace (4 pohledy, 6 modalů) |
+| `index.html` | HTML kostra aplikace (4 pohledy, bottom-sheet modály, Lightbox) |
 | `assets/` | zdrojový Tailwind v4 CSS a předkompilovaný minifikovaný `styles.css` |
-| `js/` | ES moduly: `data.js` (lokality), `geo.js` (vzdálenosti), `storage.js` (IndexedDB), `io.js` (import/export/GPX), `app.js` (logika UI) |
+| `js/` | ES moduly: `data.js`, `geo.js`, `weather.js`, `tiles.js`, `storage.js`, `io.js`, `app.js` |
 | `vendor/leaflet/` | lokální kopie Leaflet 1.9.4 (JS, CSS, ikony) |
 | `icons/` | vektorový `sprite.svg` pro UI a PWA ikony (`icon.svg`, PNG) |
-| `sw.js` | service worker pro plně offline spuštění |
+| `sw.js` | service worker v4 pro offline shell i stažené mapové výřezy |
 | `manifest.webmanifest` | instalace PWA na plochu |
 | `tests/` | unit testy (`unit.test.mjs`) a E2E Playwright testy (`e2e.spec.py`) |

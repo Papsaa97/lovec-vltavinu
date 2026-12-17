@@ -1,18 +1,19 @@
 // Databáze vltavínových lokalit a geologických profilů oblastí (199 výchozích lokalit)
 
 export const SITE_TYPES = {
-    safe:    { color: "#16a34a", badge: "badge-safe",    label: "Běžná",  region: "chlum",     text: "text-green-600 dark:text-green-400" },
-    danger:  { color: "#dc2626", badge: "badge-danger",  label: "Riziko", region: "besednice", text: "text-red-600 dark:text-red-400" },
-    west:    { color: "#9333ea", badge: "badge-west",    label: "Západ",  region: "west",      text: "text-purple-600 dark:text-purple-400" },
-    rare:    { color: "#2563eb", badge: "badge-rare",    label: "Vzácné", region: "rare",      text: "text-blue-600 dark:text-blue-400" },
-    moravia: { color: "#d97706", badge: "badge-moravia", label: "Morava", region: "moravia",   text: "text-yellow-600 dark:text-yellow-400" },
-    cheb:    { color: "#86198f", badge: "badge-cheb",    label: "Jiné",   region: "cheb",      text: "text-fuchsia-700 dark:text-fuchsia-400" }
+    safe:    { color: "#16a34a", badge: "badge-safe",    label: "Běžná",  region: "chlum",     text: "text-emerald-700 dark:text-emerald-400" },
+    danger:  { color: "#dc2626", badge: "badge-danger",  label: "Riziko", region: "besednice", text: "text-red-700 dark:text-red-400" },
+    west:    { color: "#c2410c", badge: "badge-west",    label: "Západ",  region: "west",      text: "text-orange-700 dark:text-orange-300" },
+    rare:    { color: "#0284c7", badge: "badge-rare",    label: "Vzácné", region: "rare",      text: "text-sky-700 dark:text-sky-300" },
+    moravia: { color: "#ca8a04", badge: "badge-moravia", label: "Morava", region: "moravia",   text: "text-amber-700 dark:text-amber-300" },
+    cheb:    { color: "#0f766e", badge: "badge-cheb",    label: "Jiné",   region: "cheb",      text: "text-teal-700 dark:text-teal-300" }
 };
 
 export const typeOf = (s) => SITE_TYPES[s?.type] || SITE_TYPES.safe;
 
 export const STORAGE_SITES = "vltavinSites_Full205";
 export const STORAGE_FINDS = "vltavinLovecFinds";
+export const STORAGE_TRACKS = "vltavinLovecTracks";
 export const STORAGE_THEME = "theme";
 
 export const REGION_DEFAULTS = {
