@@ -1,0 +1,9 @@
+{
+  "install": "command -v python3 >/dev/null && command -v node >/dev/null && test -f index.html && node -e 'const fs=require(\"fs\"),vm=require(\"vm\");const html=fs.readFileSync(\"index.html\",\"utf8\");const scripts=[...html.matchAll(/<script(?:\\s+[^>]*)?>([\\s\\S]*?)<\\/script>/gi)].map(m=>m[1]).filter(s=>s.trim());if(!scripts.length)process.exit(1);scripts.forEach((code,i)=>new vm.Script(code,{filename:`index.html#script-${i+1}`}));console.log(`OK: verified ${scripts.length} inline script(s) in index.html`);'",
+  "terminals": [
+    {
+      "name": "Dev Server",
+      "command": "python3 -m http.server 8000"
+    }
+  ]
+}
