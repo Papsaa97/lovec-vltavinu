@@ -3,3 +3,9 @@ node_modules/
 __pycache__/
 *.pyc
 /tmp-screenshots/
+/www/
+/.lighthouseci/
+/.agents/teamwork/
+/PROJECT.md
+/TEST_INFRA.md
+/TEST_READY.md

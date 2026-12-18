@@ -1,0 +1,14 @@
+{
+  "appId": "cz.lovecvltavinu.app",
+  "appName": "Lovec Vltavínů",
+  "webDir": "www",
+  "server": {
+    "androidScheme": "https",
+    "iosScheme": "capacitor"
+  },
+  "plugins": {
+    "SplashScreen": {
+      "launchShowDuration": 0
+    }
+  }
+}

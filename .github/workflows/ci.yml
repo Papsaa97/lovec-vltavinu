@@ -11,16 +11,16 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repozitáře
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Nastavení Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v5
         with:
-          node-version: "22"
+          node-version: "24"
           cache: npm
 
       - name: Nastavení Pythonu
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v6
         with:
           python-version: "3.12"
 
@@ -30,11 +30,27 @@ jobs:
           npm run build:css
           git diff --exit-code assets/styles.css
 
-      - name: Kontrola syntaxe a unit testy
+      - name: Kontrola syntaxe, typů a unit testů
         run: npm run check
+
+      - name: Smoke test přípravy nativního výstupu (Capacitor www/)
+        run: |
+          npm run prepare:native
+          test -f www/index.html
+          rm -rf www
 
       - name: Instalace Playwrightu a spuštění E2E testů
         run: |
           python -m pip install --upgrade pip playwright
           playwright install --with-deps chromium
           python3 tests/e2e.spec.py
+          PYTHONDONTWRITEBYTECODE=1 python3 tests/e2e_comprehensive/run_suite.py --tier 5 --workers 2
+
+      # Poznámka: Lighthouse 12/13 odstranil kategorii "pwa", proto je offline režim,
+      # Service Worker a manifest ověřován v Playwright E2E testech výše.
+      - name: Lighthouse CI audit
+        uses: treosh/lighthouse-ci-action@v13
+        with:
+          configPath: ./lighthouserc.json
+          urls: http://localhost:4173/
+          uploadArtifacts: true

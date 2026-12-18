@@ -1,3 +1,4 @@
+// @ts-check
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 
@@ -23,23 +24,51 @@ import {
 } from '../js/geo.js';
 import {
     buildBackupObject,
+    buildCsv,
     buildGpx,
+    computePolygonAreaM2,
     dataUrlToBytes,
     esc,
     formatSafeIsoTime,
     isSafeImageDataUrl,
+    mergeBackupCollections,
     parseBackupPayload,
+    parseGpx,
     sanitizeFind,
+    sanitizePolygon,
     sanitizeSite,
+    sanitizeSiteMetaMap,
     sanitizeTrack
 } from '../js/io.js';
+import { createBackupZip, extractBackupZip } from '../js/zip.js';
+import { computeLockoutMs, hashPinPbkdf2 } from '../js/lock.js';
 import {
     MAX_OFFLINE_TILES_PER_BATCH,
     buildTileUrl,
+    downloadTilesToCache,
     getTilesForBounds,
     latLngToTile
 } from '../js/tiles.js';
-import { analyzeHourlyPrecipitation } from '../js/weather.js';
+import {
+    WEATHER_CACHE_MAX_ENTRIES,
+    WEATHER_CACHE_TTL_MS,
+    analyzeHourlyPrecipitation,
+    buildWeatherCacheKey,
+    readPersistedWeather,
+    writePersistedWeather
+} from '../js/weather.js';
+import { sanitizeTrackDraft } from '../js/storage.js';
+import {
+    callAction,
+    clearUnsavedChanges,
+    emit,
+    markUnsavedChange,
+    on,
+    registerAction,
+    resolveNearestSiteLabel,
+    setSites,
+    state
+} from '../js/state.js';
 
 describe('Databáze lokalit (js/data.js)', () => {
     it('obsahuje přesně 199 výchozích lokalit s platnými souřadnicemi a typy', () => {
@@ -72,7 +101,17 @@ describe('Geografické výpočty, azimut a Mapy.cz (js/geo.js)', () => {
         assert.equal(isValidCoord(null, 14), false);
         assert.equal(isValidCoord('', 14), false);
         assert.equal(isValidCoord(NaN, 14), false);
+        assert.equal(isValidCoord(Infinity, 14), false);
+        assert.equal(isValidCoord(undefined, 14), false);
+        assert.equal(isValidCoord(true, false), false);
+        assert.equal(isValidCoord(' ', ' '), false);
+        assert.equal(isValidCoord('\t\n ', '14.5'), false);
+        assert.equal(isValidCoord([], []), false);
+        assert.equal(isValidCoord([49], [14.5]), false);
+        assert.equal(isValidCoord({}, {}), false);
         assert.equal(isValidCoord('49.0', '14.5'), true);
+        assert.equal(isValidCoord('48.818', '14.562'), true);
+        assert.equal(isValidCoord(' 48.818 ', ' 14.562 '), true);
     });
 
     it('počítá Haversinovu vzdálenost, azimut a nejbližší lokalitu', () => {
@@ -122,6 +161,7 @@ describe('Srážkový pomocník Po dešti (js/weather.js)', () => {
             },
             times[71]
         );
+        assert.ok(resWet);
         assert.equal(resWet.rating, 'ideal');
         assert.ok(resWet.rain72h >= 12);
         assert.equal(resWet.currentTemp, 14.2);
@@ -134,6 +174,7 @@ describe('Srážkový pomocník Po dešti (js/weather.js)', () => {
             },
             times[71]
         );
+        assert.ok(resDry);
         assert.equal(resDry.rating, 'dry');
         assert.equal(resDry.rain72h, 0);
     });
@@ -181,6 +222,9 @@ describe('Bezpečnost, sanitizace, trasy výprav a export GPX/JSON (js/io.js)', 
         });
 
         const res = parseBackupPayload(json, 5000);
+        assert.ok(res.sites);
+        assert.ok(res.finds);
+        assert.ok(res.tracks);
         assert.equal(res.sites.length, 1);
         assert.equal(res.finds.length, 2);
         assert.equal(res.tracks.length, 1);
@@ -188,6 +232,7 @@ describe('Bezpečnost, sanitizace, trasy výprav a export GPX/JSON (js/io.js)', 
         assert.ok(res.tracks[0].distanceM > 100);
         assert.equal(res.blockedImages, 1);
         assert.equal(res.inlinePhotos.get(1000), validImg);
+        assert.equal(res.emptyWarning, false);
     });
 
     it('podporuje historický PDF formát { sites, regions } i ploché pole nálezů', () => {
@@ -195,12 +240,101 @@ describe('Bezpečnost, sanitizace, trasy výprav a export GPX/JSON (js/io.js)', 
             regions: { jizni_cechy: { title: 'JČ' } },
             sites: [{ name: 'Ukázka', lat: 48.945, lng: 14.452, type: 'safe', depth: 'Ornice 0-30 cm' }]
         });
-        assert.equal(parseBackupPayload(pdfDb).sites.length, 1);
+        const parsedPdf = parseBackupPayload(pdfDb);
+        assert.ok(parsedPdf.sites);
+        assert.equal(parsedPdf.sites.length, 1);
 
         const flatFinds = JSON.stringify([
             { id: 1700000000000, date: '24.11.2025', note: 'Ježek', lat: 48.8, lng: 14.55, image: null }
         ]);
-        assert.equal(parseBackupPayload(flatFinds).finds.length, 1);
+        const parsedFlat = parseBackupPayload(flatFinds);
+        assert.ok(parsedFlat.finds);
+        assert.equal(parsedFlat.finds.length, 1);
+    });
+
+    it('odmítne prázdné a kompletně poškozené zálohy bez smazání dat (Item 43)', () => {
+        const emptyArr = parseBackupPayload('[]');
+        assert.equal(emptyArr.sites, null);
+        assert.equal(emptyArr.finds, null);
+        assert.equal(emptyArr.tracks, null);
+        assert.equal(emptyArr.emptyWarning, true);
+
+        const emptyObj = parseBackupPayload('{}');
+        assert.equal(emptyObj.sites, null);
+        assert.equal(emptyObj.finds, null);
+        assert.equal(emptyObj.tracks, null);
+        assert.equal(emptyObj.emptyWarning, true);
+
+        const emptyFinds = parseBackupPayload('{"finds":[]}');
+        assert.equal(emptyFinds.finds, null);
+        assert.equal(emptyFinds.emptyWarning, true);
+
+        const emptyAll = parseBackupPayload('{"sites":[],"finds":[],"tracks":[]}');
+        assert.equal(emptyAll.sites, null);
+        assert.equal(emptyAll.finds, null);
+        assert.equal(emptyAll.tracks, null);
+        assert.equal(emptyAll.emptyWarning, true);
+
+        const corruptFinds = parseBackupPayload('{"finds":[{"bad":true},{"lat":999,"lng":14}]}');
+        assert.equal(corruptFinds.finds, null);
+        assert.equal(corruptFinds.skippedCount, 2);
+        assert.equal(corruptFinds.emptyWarning, true);
+
+        const partialBackup = parseBackupPayload('{"sites":[{"name":"Test","lat":48.9,"lng":14.5}],"finds":[{"bad":true}]}');
+        assert.ok(partialBackup.sites);
+        assert.equal(partialBackup.sites.length, 1);
+        assert.equal(partialBackup.finds, null);
+        assert.equal(partialBackup.skippedCount, 1);
+        assert.equal(partialBackup.emptyWarning, false);
+
+        const corruptTracks = parseBackupPayload('{"tracks":[{"id":1,"points":[[48.8,14.5]]}]}');
+        assert.equal(corruptTracks.tracks, null);
+        assert.equal(corruptTracks.skippedCount, 1);
+        assert.equal(corruptTracks.emptyWarning, true);
+
+        const corruptFlat = parseBackupPayload('[{"id":1,"bad":true}]');
+        assert.equal(corruptFlat.finds, null);
+        assert.equal(corruptFlat.sites, null);
+        assert.equal(corruptFlat.skippedCount, 1);
+        assert.equal(corruptFlat.emptyWarning, true);
+
+        const nullPayload = parseBackupPayload('null');
+        assert.equal(nullPayload.sites, null);
+        assert.equal(nullPayload.finds, null);
+        assert.equal(nullPayload.tracks, null);
+        assert.equal(nullPayload.emptyWarning, true);
+
+        const strPayload = parseBackupPayload('"hello"');
+        assert.equal(strPayload.sites, null);
+        assert.equal(strPayload.finds, null);
+        assert.equal(strPayload.tracks, null);
+        assert.equal(strPayload.emptyWarning, true);
+
+        const whitespaceFinds = parseBackupPayload('{"finds":[{"lat":" ","lng":" "}]}');
+        assert.equal(whitespaceFinds.finds, null);
+        assert.equal(whitespaceFinds.skippedCount, 1);
+        assert.equal(whitespaceFinds.emptyWarning, true);
+
+        const whitespaceAndArrayFinds = parseBackupPayload('{"finds":[{"lat":" ","lng":" "},{"lat":[],"lng":[]}]}');
+        assert.equal(whitespaceAndArrayFinds.finds, null);
+        assert.equal(whitespaceAndArrayFinds.skippedCount, 2);
+        assert.equal(whitespaceAndArrayFinds.emptyWarning, true);
+
+        const protoPayload = JSON.parse('{"__proto__":{"polluted":true},"constructor":{"prototype":{"polluted":true}},"prototype":{"polluted":true},"name":"X","lat":49,"lng":14.5}');
+        const cleanSite = sanitizeSite(protoPayload);
+        assert.ok(cleanSite);
+        assert.equal(cleanSite.name, 'X');
+        assert.equal(cleanSite.lat, 49);
+        assert.equal(cleanSite.lng, 14.5);
+        assert.equal(Object.hasOwn(cleanSite, '__proto__'), false);
+        assert.equal(Object.hasOwn(cleanSite, 'constructor'), false);
+        assert.equal(Object.hasOwn(cleanSite, 'prototype'), false);
+        assert.equal(Object.hasOwn(Object.prototype, 'polluted'), false);
+        assert.equal(Reflect.get(Object.prototype, 'polluted'), undefined);
+
+        assert.equal(sanitizeSite([1, 2]), null);
+        assert.equal(sanitizeFind([1, 2], 1).find, null);
+        assert.equal(sanitizeTrack([1, 2], 1), null);
     });
 
     it('vytvoří validní escapovaný GPX s waypointy nálezů i trasami výprav (<trk>)', () => {
@@ -210,6 +344,7 @@ describe('Bezpečnost, sanitizace, trasy výprav a export GPX/JSON (js/io.js)', 
             name: 'Pole & les',
             points: [[48.818, 14.562, 1700000000000], [48.819, 14.563, 1700000030000]]
         }, 1);
+        assert.ok(track);
 
         const gpx = buildGpx(
             [{ id: 1700000000000, lat: 48.8, lng: 14.5, customName: 'A & B', note: '1 < 2', weight: '5.5' }],
@@ -227,8 +362,628 @@ describe('Bezpečnost, sanitizace, trasy výprav a export GPX/JSON (js/io.js)', 
             photoDataUrls: null,
             includeSites: true
         });
+        assert.ok(backup.tracks);
         assert.equal(backup.tracks.length, 1);
         assert.equal(sanitizeSite({ name: '', lat: 49, lng: 14 }), null);
         assert.equal(sanitizeFind({ lat: null, lng: 14 }, 1).find, null);
     });
 });
+
+describe('Sdílený stav, sběrnice událostí a registr akcí (js/state.js)', () => {
+    it('spravuje události, akce, počitadlo neuložených změn a nejbližší lokalitu', () => {
+        let received = 0;
+        const off = on('test:ping', (val) => { received += Number(val || 0); });
+        emit('test:ping', 3);
+        off();
+        emit('test:ping', 5);
+        assert.equal(received, 3);
+
+        registerAction('test:sum', (a, b) => Number(a) + Number(b));
+        assert.equal(callAction('test:sum', 4, 6), 10);
+
+        clearUnsavedChanges();
+        assert.equal(markUnsavedChange(), 1);
+        assert.equal(markUnsavedChange(2), 3);
+        clearUnsavedChanges();
+        assert.equal(state.backupStatus.unsavedCount, 0);
+
+        setSites(DEFAULT_SITES.slice());
+        assert.equal(resolveNearestSiteLabel(48.8181, 14.5621), 'Chlum - Sever');
+    });
+});
+
+import { readFileSync } from 'node:fs';
+import { gunzipSync } from 'node:zlib';
+import { fileURLToPath } from 'node:url';
+import {
+    pointInPolygon,
+    pointInRing
+} from '../js/geo.js';
+import {
+    generateSiteSlug,
+    normalizeSearchText
+} from '../js/io.js';
+import {
+    MAP_LAYERS,
+    MAP_OVERLAYS,
+    estimateTilesBytes,
+    tileToMercatorBbox
+} from '../js/tiles.js';
+import {
+    computeClusters,
+    getClusterSizeClass,
+    latLngToWorldPixel
+} from '../js/cluster.js';
+import {
+    checkProtectedAreas,
+    findOfflineProtectedAreas,
+    identifyOnlineProtectedAreas,
+    sortAndDedupeAopkHits
+} from '../js/aopk.js';
+import { upgradeStoredSites } from '../js/sites.js';
+
+describe('M2 Obohacení 199 lokalit (Item 26 & js/io.js)', () => {
+    it('každá ze 199 lokalit má unikátní deterministický id slug, popis a zachované testovací zámky', () => {
+        const ids = new Set();
+        for (const site of DEFAULT_SITES) {
+            assert.equal(typeof site.id, 'string');
+            assert.equal(site.id, generateSiteSlug(site.name));
+            assert.ok(!ids.has(site.id), `Duplicitní id: ${site.id}`);
+            ids.add(site.id);
+
+            assert.equal(typeof site.desc, 'string');
+            assert.ok((site.desc || '').trim().length > 15, `Chybí popis u ${site.name}`);
+            assert.ok((site.sediment || '').trim().length > 0, `Chybí sediment u ${site.name}`);
+            assert.ok((site.color || '').trim().length > 0, `Chybí barva u ${site.name}`);
+        }
+        assert.equal(ids.size, 199);
+
+        const certova = DEFAULT_SITES.find((s) => s.name === 'Čertova Stěna');
+        assert.ok(certova && (certova.risks || '').includes('NPR Zákaz!'));
+
+        const mohelno = DEFAULT_SITES.find((s) => s.name === 'Mohelno');
+        assert.ok(mohelno && (mohelno.risks || '').includes('NPR Zákaz.'));
+
+        const dukovany = DEFAULT_SITES.find((s) => s.name === 'Dukovany');
+        assert.ok(dukovany && (dukovany.risks || '').includes('Průmysl.'));
+
+        assert.equal(normalizeSearchText('Čertova Stěna'), 'certova stena');
+        const sanitized = sanitizeSite({ name: 'Nová Lokalita Říčany', lat: 49.1, lng: 14.2, isPrivate: true });
+        assert.ok(sanitized);
+        assert.equal(sanitized.id, 'nova-lokalita-ricany');
+        assert.equal(sanitized.isPrivate, true);
+    });
+});
+
+describe('M2 České GIS vrstvy, BBOX projekce a odhad velikosti (js/tiles.js)', () => {
+    it('správně počítá Web Mercator BBOX a generuje shodná export URL pro DMR 5G, ČGS a AOPK', () => {
+        const world = tileToMercatorBbox(0, 0, 0);
+        assert.ok(Math.abs(world.xmin + 20037508.342789244) < 1e-3);
+        assert.ok(Math.abs(world.xmax - 20037508.342789244) < 1e-3);
+        assert.ok(Math.abs(world.ymin + 20037508.342789244) < 1e-3);
+        assert.ok(Math.abs(world.ymax - 20037508.342789244) < 1e-3);
+
+        const tile = latLngToTile(48.818, 14.562, 14);
+        const dmrUrl = buildTileUrl('dmr5g', tile.z, tile.x, tile.y);
+        assert.ok(dmrUrl.includes('ags.cuzk.gov.cz/arcgis2/rest/services/dmr5g/ImageServer/exportImage'));
+        assert.ok(dmrUrl.includes('GrayscaleHillshade'));
+        assert.ok(dmrUrl.includes('bboxSR=3857'));
+
+        const geoUrl = buildTileUrl('geology', tile.z, tile.x, tile.y);
+        assert.ok(geoUrl.includes('mapy.geology.cz/arcgis/rest/services/Geologie/GEOCR50_mobil/MapServer/export'));
+
+        const aopkUrl = buildTileUrl('protected', tile.z, tile.x, tile.y);
+        assert.ok(aopkUrl.includes('gis.nature.cz/arcgis/rest/services/UzemniOchrana/ChranUzemi/MapServer/export'));
+        assert.ok(aopkUrl.includes('dynamicLayers='));
+    });
+
+    it('hlídá minimální zoom u ČÚZK vrstev, vyloučení online-only WMS z offline stažení a odhad MB', () => {
+        assert.equal(MAP_LAYERS.topo.cors, false);
+        assert.equal(MAP_OVERLAYS.katastr.offlineSupported, false);
+        assert.equal(MAP_OVERLAYS.lpis.offlineSupported, false);
+
+        const ortoPlan = getTilesForBounds({ north: 48.82, south: 48.81, east: 14.57, west: 14.56 }, 2, 7, 'ortofoto');
+        assert.equal(ortoPlan.zStart, 6);
+        assert.ok(!ortoPlan.urls.some((u) => u.includes('/tile/5/')));
+
+        const ztmPlan = getTilesForBounds({ north: 48.82, south: 48.81, east: 14.57, west: 14.56 }, 3, 7, 'ztm');
+        assert.equal(ztmPlan.zStart, 6);
+
+        const katPlan = getTilesForBounds({ north: 48.82, south: 48.81, east: 14.57, west: 14.56 }, 16, 17, 'katastr');
+        assert.equal(katPlan.urls.length, 0);
+        const lpisPlan = getTilesForBounds({ north: 48.82, south: 48.81, east: 14.57, west: 14.56 }, 15, 16, 'lpis');
+        assert.equal(lpisPlan.urls.length, 0);
+
+        const smallBytes = estimateTilesBytes(10, ['osm']);
+        const largeBytes = estimateTilesBytes(40, ['ortofoto']);
+        assert.ok(smallBytes > 0 && largeBytes > smallBytes);
+    });
+});
+
+describe('M2 Point-in-Polygon a AOPK offline/online ochrana (js/geo.js & js/aopk.js)', () => {
+    it('detekuje bod v polygonu bez ohledu na směr vinutí včetně děr a MultiPolygonů', () => {
+        const ccwRing = [[14.0, 48.0], [15.0, 48.0], [15.0, 49.0], [14.0, 49.0], [14.0, 48.0]];
+        const cwRing = [...ccwRing].reverse();
+        assert.equal(pointInRing(14.5, 48.5, ccwRing), true);
+        assert.equal(pointInRing(14.5, 48.5, cwRing), true);
+        assert.equal(pointInRing(15.5, 48.5, cwRing), false);
+
+        const polyWithHole = {
+            type: /** @type {const} */ ('Polygon'),
+            coordinates: [
+                ccwRing,
+                [[14.3, 48.3], [14.7, 48.3], [14.7, 48.7], [14.3, 48.7], [14.3, 48.3]]
+            ]
+        };
+        assert.equal(pointInPolygon(48.1, 14.1, polyWithHole, true), true);
+        assert.equal(pointInPolygon(48.5, 14.5, polyWithHole, true), false);
+
+        const multiPoly = {
+            type: /** @type {const} */ ('MultiPolygon'),
+            coordinates: [
+                [[[14.0, 48.0], [14.2, 48.0], [14.2, 48.2], [14.0, 48.2]]],
+                [[[16.0, 49.0], [16.2, 49.0], [16.2, 49.2], [16.0, 49.2]]]
+            ]
+        };
+        assert.equal(pointInPolygon(49.1, 16.1, multiPoly, true), true);
+        assert.equal(pointInPolygon(48.5, 15.0, multiPoly, true), false);
+
+        const latLngPoly = [[[48.0, 14.0], [48.0, 15.0], [49.0, 15.0], [49.0, 14.0]]];
+        assert.equal(pointInPolygon(48.5, 14.5, latLngPoly, false), true);
+    });
+
+    it('ověřuje offline AOPK gzip dataset a správné pořadí/parsování online /identify', async () => {
+        const gzPath = fileURLToPath(new URL('../assets/data/aopk-protected.json.gz', import.meta.url));
+        const raw = gunzipSync(readFileSync(gzPath));
+        const parsed = JSON.parse(raw.toString('utf8'));
+        const areas = parsed.areas;
+        assert.ok(Array.isArray(areas) && areas.length >= 2700);
+
+        const certovaHits = await findOfflineProtectedAreas(48.6289, 14.2739, areas);
+        assert.ok(certovaHits.some((h) => h.kat === 'NPR' && h.nazev.includes('Čertova')));
+
+        const chlumHits = await findOfflineProtectedAreas(48.818, 14.562, areas);
+        assert.equal(chlumHits.length, 0);
+
+        const cepHits = await findOfflineProtectedAreas(48.92, 14.88, areas);
+        assert.ok(cepHits.some((h) => h.kat === 'CHKO' && h.nazev.includes('Třeboňsko')));
+
+        let fetchCalled = 0;
+        /** @type {typeof globalThis.fetch} */
+        const mockOnlineFetch = async () => {
+            fetchCalled++;
+            return new Response(JSON.stringify({
+                results: [
+                    { layerId: 3, attributes: { KOD: '32', KAT: 'CHKO', NAZEV: 'Třeboňsko' } },
+                    { layerId: 0, attributes: { KOD: '2461', KATEGORIE: 'NPR', NAZEV: 'Čertova stěna-Luč' } }
+                ]
+            }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+        };
+
+        const onlineHits = await identifyOnlineProtectedAreas(48.6289, 14.2739, mockOnlineFetch);
+        assert.equal(fetchCalled, 1);
+        assert.equal(onlineHits.length, 2);
+        assert.equal(onlineHits[0].kat, 'NPR');
+        assert.equal(onlineHits[1].kat, 'CHKO');
+
+        const sorted = sortAndDedupeAopkHits([
+            { kat: 'CHKO', nazev: 'Test', source: 'offline', severity: 'warn' },
+            { kat: 'NPR', nazev: 'Test 2', source: 'online', severity: 'strict' }
+        ]);
+        assert.equal(sorted[0].kat, 'NPR');
+    });
+});
+
+describe('M2 Prostorové shlukování bodů (js/cluster.js)', () => {
+    it('shlukuje blízké lokality při zoom < 13, rozbaluje při zoom >= 13 a rozprostírá shodné body', () => {
+        const px = latLngToWorldPixel(0, 0, 0);
+        assert.ok(Math.abs(px.x - 128) < 1e-6 && Math.abs(px.y - 128) < 1e-6);
+
+        const clustered = computeClusters(DEFAULT_SITES, 9);
+        assert.ok(clustered.length < DEFAULT_SITES.length);
+        assert.ok(clustered.some((n) => n.type === 'cluster' && n.count >= 2));
+
+        const expanded = computeClusters(DEFAULT_SITES, 13);
+        assert.equal(expanded.length, DEFAULT_SITES.length);
+        assert.ok(expanded.every((n) => n.type === 'single'));
+
+        const dupes = computeClusters([
+            { lat: 48.818, lng: 14.562, type: 'safe' },
+            { lat: 48.818, lng: 14.562, type: 'safe' }
+        ], 16);
+        assert.equal(dupes.length, 2);
+        assert.ok(dupes[0].lat !== dupes[1].lat || dupes[0].lng !== dupes[1].lng);
+
+        assert.equal(getClusterSizeClass(4), 'sm');
+        assert.equal(getClusterSizeClass(15), 'md');
+        assert.equal(getClusterSizeClass(60), 'lg');
+    });
+});
+
+describe('M2 Iteration 2 Regresní testy (vrstvy, offline savedUrls, AOPK callback, migrace lokalit)', () => {
+    it('ZTM podklad má jednoznačný název bez kolize se Základní (OSM)', () => {
+        assert.equal(MAP_LAYERS.osm.name, 'Základní (OSM)');
+        assert.equal(MAP_LAYERS.ztm.name, 'Státní mapa ČR (ZTM)');
+        assert.equal(/základní|osm/i.test(MAP_LAYERS.ztm.name), false);
+    });
+
+    it('downloadTilesToCache vrací přesné savedUrls a total i při částečném selhání', async () => {
+        const origCaches = globalThis.caches;
+        const origFetch = globalThis.fetch;
+        /** @type {Map<string, Response>} */
+        const stored = new Map();
+        try {
+            Object.defineProperty(globalThis, 'caches', {
+                configurable: true,
+                value: {
+                    async open() {
+                        return {
+                            async match(/** @type {string} */ url) {
+                                return stored.get(url);
+                            },
+                            async put(/** @type {string} */ url, /** @type {Response} */ res) {
+                                stored.set(url, res);
+                            }
+                        };
+                    }
+                }
+            });
+            globalThis.fetch = /** @type {typeof globalThis.fetch} */ (async (input) => {
+                const url = typeof input === 'string'
+                    ? input
+                    : (input instanceof URL ? input.href : input.url);
+                if (url.includes('/fail.png')) {
+                    return new Response('err', { status: 500 });
+                }
+                return new Response(new Uint8Array([1, 2, 3]), { status: 200 });
+            });
+
+            const res = await downloadTilesToCache([
+                { url: 'https://example.test/1.png', cors: true },
+                { url: 'https://example.test/fail.png', cors: true },
+                { url: 'https://example.test/2.png', cors: true }
+            ]);
+            assert.equal(res.total, 3);
+            assert.equal(res.saved, 2);
+            assert.equal(res.failed, 1);
+            assert.deepEqual(
+                res.savedUrls.slice().sort(),
+                ['https://example.test/1.png', 'https://example.test/2.png']
+            );
+        } finally {
+            Object.defineProperty(globalThis, 'caches', { configurable: true, value: origCaches });
+            globalThis.fetch = origFetch;
+        }
+    });
+
+    it('checkProtectedAreas volá onOfflineHits okamžitě před pomalou online odpovědí', async () => {
+        const gzPath = fileURLToPath(new URL('../assets/data/aopk-protected.json.gz', import.meta.url));
+        const areas = JSON.parse(gunzipSync(readFileSync(gzPath)).toString('utf8')).areas;
+
+        /** @type {string[]} */
+        const timeline = [];
+        /** @type {AopkHit[]} */
+        let prelim = [];
+        /** @type {() => void} */
+        let releaseOnline = () => {};
+        let hasPendingOnline = false;
+
+        /** @type {typeof globalThis.fetch} */
+        const slowFetch = () => new Promise((resolve) => {
+            hasPendingOnline = true;
+            releaseOnline = () => {
+                timeline.push('online-resolved');
+                resolve(new Response(JSON.stringify({
+                    results: [{ layerId: 3, attributes: { KOD: '32', KAT: 'CHKO', NAZEV: 'Šumava' } }]
+                }), { status: 200, headers: { 'Content-Type': 'application/json' } }));
+            };
+        });
+
+        const checkPromise = checkProtectedAreas(48.6289, 14.2739, {
+            areasOverride: areas,
+            fetchImpl: slowFetch,
+            onOfflineHits: (hits) => {
+                timeline.push('offline-callback');
+                prelim = hits;
+            }
+        });
+
+        // Počkat na dokončení mikroúloh offline detekce před uvolněním online odpovědi
+        for (let i = 0; i < 10 && prelim.length === 0; i++) {
+            await new Promise((r) => setTimeout(r, 5));
+        }
+        assert.ok(prelim.some((h) => h.kat === 'NPR' && h.nazev.includes('Čertova')));
+        assert.deepEqual(timeline, ['offline-callback']);
+
+        assert.equal(hasPendingOnline, true);
+        releaseOnline();
+        const finalHits = await checkPromise;
+        assert.deepEqual(timeline, ['offline-callback', 'online-resolved']);
+        assert.ok(finalHits.some((h) => h.kat === 'NPR' && h.nazev.includes('Čertova')));
+        assert.ok(finalHits.some((h) => h.kat === 'CHKO' && h.nazev === 'Šumava'));
+    });
+
+    it('upgradeStoredSites správně páruje rawEntry a site i při výskytu poškozených záznamů', () => {
+        const raw = [
+            null,
+            { name: '', lat: 999, lng: 14 },
+            {
+                name: 'Čertova Stěna',
+                lat: 48.6289,
+                lng: 14.2739,
+                type: 'danger',
+                short: 'Vlastní poznámka',
+                desc: 'Štěrky.',
+                risks: 'NPR Zákaz!'
+            },
+            {
+                name: 'Chlum - Sever',
+                lat: 48.8181,
+                lng: 14.5621,
+                type: 'safe',
+                desc: 'Můj vlastní detailní popis pole na Chlumu.'
+            }
+        ];
+
+        const { sites, changed } = upgradeStoredSites(raw, true);
+        assert.equal(changed, true);
+        assert.equal(sites.length, 2);
+
+        const certova = sites[0];
+        assert.equal(certova.name, 'Čertova Stěna');
+        assert.equal(certova.id, 'certova-stena');
+        assert.equal(certova.short, 'Vlastní poznámka');
+        assert.ok((certova.desc || '').length > 20 && certova.desc !== 'Štěrky.');
+
+        const chlum = sites[1];
+        assert.equal(chlum.name, 'Chlum - Sever');
+        assert.equal(chlum.id, 'chlum-sever');
+        assert.equal(chlum.desc, 'Můj vlastní detailní popis pole na Chlumu.');
+    });
+});
+
+describe('M3 GPX parser, rozšířené počasí s keší a koncept trasy (js/io.js, js/weather.js, js/storage.js)', () => {
+    it('parseGpx dekóduje XML entity, parsuje trasy i waypointy a bezpečně vrátí prázdný výsledek pro neplatný GPX', () => {
+        const xml = `<?xml version="1.0" encoding="UTF-8"?>
+<gpx version="1.1">
+  <wpt lat="48.8181" lon="14.5621"><name>Ježek &amp; Kapka</name><desc>3.4 g &lt; top</desc><time>2026-04-01T10:00:00Z</time></wpt>
+  <trk><name>Chlum &quot;Ranní&quot;</name><trkseg>
+    <trkpt lat="48.8180" lon="14.5620"><time>2026-04-01T09:00:00Z</time></trkpt>
+    <trkpt lat="48.8190" lon="14.5630"><time>2026-04-01T09:05:00Z</time></trkpt>
+  </trkseg></trk>
+</gpx>`;
+        const parsed = parseGpx(xml, 1700000000000);
+        assert.equal(parsed.waypoints.length, 1);
+        assert.equal(parsed.waypoints[0].name, 'Ježek & Kapka');
+        assert.equal(parsed.waypoints[0].desc, '3.4 g < top');
+        assert.equal(parsed.tracks.length, 1);
+        assert.equal(parsed.tracks[0].name, 'Chlum "Ranní"');
+        assert.equal(parsed.tracks[0].source, 'gpx_import');
+        assert.ok(parsed.tracks[0].distanceM > 100);
+
+        const invalid = parseGpx('not xml at all');
+        assert.equal(invalid.tracks.length, 0);
+        assert.equal(invalid.waypoints.length, 0);
+
+        const empty = parseGpx('<gpx></gpx>');
+        assert.equal(empty.tracks.length, 0);
+        assert.equal(empty.waypoints.length, 0);
+    });
+
+    it('weather.js počítá půdní teplotu, přízemní mráz, sluneční svit, denní světlo a drží LRU keš 30/7d', () => {
+        const times = Array.from({ length: 120 }, (_, i) => {
+            const d = new Date(Date.UTC(2026, 3, 1, i));
+            return d.toISOString().slice(0, 16);
+        });
+        const precip = times.map((_, i) => (i >= 60 && i < 66 ? 2.5 : 0));
+        const temps = times.map(() => 6);
+        const soil = times.map((_, i) => (i === 71 ? 4.2 : i === 60 ? -1.5 : 3.5));
+        const sunshine = times.map((_, i) => (i >= 48 && i < 72 ? 1800 : 0));
+
+        const res = analyzeHourlyPrecipitation(
+            {
+                current: { time: times[71], temperature_2m: 5.5, precipitation: 0 },
+                hourly: {
+                    time: times,
+                    precipitation: precip,
+                    temperature_2m: temps,
+                    soil_temperature_0cm: soil,
+                    sunshine_duration: sunshine
+                },
+                daily: {
+                    sunrise: ['2026-04-04T06:20'],
+                    sunset: ['2026-04-04T19:35']
+                }
+            },
+            times[71]
+        );
+        assert.ok(res);
+        assert.equal(res.soilTemp0cm, 4.2);
+        assert.equal(res.frostRisk24h, true);
+        assert.equal(res.sunshineHours24h, 12);
+        assert.ok(typeof res.daylightText === 'string' && res.daylightText.length > 0);
+
+        /** @type {Map<string, string>} */
+        const storeMap = new Map();
+        const origLS = globalThis.localStorage;
+        Object.defineProperty(globalThis, 'localStorage', {
+            configurable: true,
+            value: {
+                /** @param {string} k */
+                getItem: (k) => (storeMap.has(k) ? storeMap.get(k) ?? null : null),
+                /**
+                 * @param {string} k
+                 * @param {string} v
+                 */
+                setItem: (k, v) => { storeMap.set(k, String(v)); },
+                /** @param {string} k */
+                removeItem: (k) => { storeMap.delete(k); },
+                clear: () => { storeMap.clear(); },
+                /** @param {number} i */
+                key: (i) => Array.from(storeMap.keys())[i] ?? null,
+                get length() { return storeMap.size; }
+            }
+        });
+        try {
+            const now = 1_700_000_000_000;
+            for (let i = 0; i < WEATHER_CACHE_MAX_ENTRIES + 5; i++) {
+                writePersistedWeather(buildWeatherCacheKey(48.8 + i * 0.01, 14.5), res, now + i);
+            }
+            const firstKey = buildWeatherCacheKey(48.8, 14.5);
+            const newestKey = buildWeatherCacheKey(48.8 + (WEATHER_CACHE_MAX_ENTRIES + 4) * 0.01, 14.5);
+            assert.equal(readPersistedWeather(firstKey, now + 100), null);
+            const hit = readPersistedWeather(newestKey, now + 100);
+            assert.ok(hit && !hit.stale && hit.data);
+            const expired = readPersistedWeather(newestKey, now + WEATHER_CACHE_TTL_MS + 1000);
+            assert.ok(expired && expired.stale && expired.data === null);
+        } finally {
+            Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: origLS });
+        }
+    });
+
+    it('sanitizeTrackDraft validuje body konceptu výpravy a odmítá neplatné objekty', () => {
+        const draft = sanitizeTrackDraft({
+            id: 500,
+            startedAt: 1700000000000,
+            elapsedBeforePauseMs: 42000,
+            lastResumeMs: 1700000042000,
+            paused: true,
+            distanceM: 120,
+            points: [[48.818, 14.562, 1700000000000], [999, 999], [48.819, 14.563, 1700000042000]]
+        });
+        assert.ok(draft);
+        assert.equal(draft.paused, true);
+        assert.equal(draft.points.length, 2);
+        assert.equal(sanitizeTrackDraft(null), null);
+        assert.equal(sanitizeTrackDraft({ id: 1, points: [[999, 999]] }), null);
+    });
+
+    it('buildCsv generuje UTF-8 BOM, středníky, RFC-4180 a ochranu proti formulím i soukromí GPS', () => {
+        const finds = [{
+            id: 1,
+            date: '10.11.2026',
+            lat: 48.8181,
+            lng: 14.5621,
+            customName: '=CMD("x"); "A"',
+            weight: '12.5',
+            state: 'Celotvar',
+            damageGrade: '100% celotvar',
+            color: 'Lahvově zelená',
+            shape: 'Kapka',
+            lengthMm: 30,
+            widthMm: 20,
+            thicknessMm: 10,
+            tags: ['Ježek', 'Muzejní'],
+            nearestSite: 'Chlum - Sever',
+            note: '+1+1\nDruhý řádek'
+        }];
+        const noCoords = buildCsv(finds, { includeCoords: false });
+        assert.ok(noCoords.startsWith('\uFEFF'));
+        const headerNoCoords = noCoords.split('\r\n')[0].toLowerCase();
+        assert.ok(!headerNoCoords.includes('lat') && !headerNoCoords.includes('lng') && !headerNoCoords.includes('šířka'));
+        assert.ok(!noCoords.includes('48.8181'));
+
+        const withCoords = buildCsv(finds, { includeCoords: true });
+        assert.ok(withCoords.includes("'=CMD"));
+        assert.ok(withCoords.includes("'+1+1"));
+        assert.ok(withCoords.includes('48.8181') && withCoords.includes('14.5621'));
+    });
+
+    it('computePolygonAreaM2, sanitizePolygon a sanitizeSiteMetaMap bezpečně zpracují v4 data', () => {
+        const poly = sanitizePolygon({
+            id: 42,
+            name: 'Severní pole',
+            category: 'Oblíbené pole',
+            points: [[48.8180, 14.5610], [48.8190, 14.5610], [48.8190, 14.5630], [48.8180, 14.5630]]
+        });
+        assert.ok(poly);
+        assert.ok(poly.areaM2 > 10000 && poly.areaM2 < 30000);
+        assert.equal(computePolygonAreaM2([[48.8, 14.5], [48.9, 14.6]]), 0);
+        assert.equal(sanitizePolygon({ points: [[48.8, 14.5], [48.9, 14.6]] }), null);
+
+        const metaMap = sanitizeSiteMetaMap({
+            __proto__: { evil: 1 },
+            '1': { siteId: 1, status: 'Zorano', rating: 7, visits: [{ date: '1.1.2026', status: 'zorano', note: 'OK' }] }
+        });
+        assert.equal(Object.hasOwn(metaMap, '__proto__'), false);
+        assert.equal(metaMap['1'].status, 'zorano');
+        assert.equal(metaMap['1'].rating, 5);
+        assert.equal(metaMap['1'].visits.length, 1);
+    });
+});
+
+describe('M5 ZIP archiv, Merge deduplikace a PBKDF2 zámek (js/zip.js, js/io.js, js/lock.js)', () => {
+    it('createBackupZip a extractBackupZip zabalí i ověří data.json, JPEG fotky a GPX trasy a odmítne poškozený ZIP', async () => {
+        const jpegFake = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46]);
+        const zipBytes = await createBackupZip({
+            dataObj: { app: 'lovec-vltavinu', version: 4, finds: [{ id: 101, customName: 'Test ZIP' }] },
+            photos: { '101_p1': jpegFake },
+            tracksGpx: { 'vyprava_1.gpx': '<gpx version="1.1"><trk/></gpx>' }
+        });
+
+        const parsed = await extractBackupZip(zipBytes);
+        const dataJson = JSON.parse(parsed.dataJsonText);
+        assert.equal(dataJson.version, 4);
+        assert.equal(dataJson.finds[0].customName, 'Test ZIP');
+        assert.ok(parsed.photoBlobs['101_p1'] instanceof Blob);
+        assert.equal(parsed.trackGpxTexts['vyprava_1.gpx'], '<gpx version="1.1"><trk/></gpx>');
+
+        const noDataZip = await createBackupZip({ dataObj: {}, tracksGpx: { 't.gpx': '<gpx/>' } });
+        assert.ok(noDataZip.length > 22);
+
+        const corrupted = zipBytes.slice();
+        corrupted[Math.min(corrupted.length - 1, 50)] ^= 0xff;
+        await assert.rejects(() => extractBackupZip(corrupted));
+        await assert.rejects(() => extractBackupZip(new Uint8Array([0x50, 0x4b, 0x03, 0x04])));
+    });
+
+    it('mergeBackupCollections sloučí nálezy, trasy, polygony i soukromé lokality bez duplicit', () => {
+        /** @type {Find} */
+        const f1 = { id: 1, date: '1.1.2026', lat: 48.8, lng: 14.5, accuracy: null, customName: 'Stávající', weight: '', state: '', color: '', shape: '', note: '', nearestSite: '', hasPhoto: false };
+        /** @type {Find} */
+        const f2 = { id: 2, date: '2.1.2026', lat: 48.81, lng: 14.51, accuracy: null, customName: 'Import', weight: '', state: '', color: '', shape: '', note: '', nearestSite: '', hasPhoto: false };
+        const existing = {
+            privateSites: [{ id: 'p1', name: 'Pole A', lat: 48.8, lng: 14.5, type: /** @type {SiteType} */ ('safe'), isPrivate: true }],
+            finds: [f1],
+            tracks: [{ id: 10, name: 'T1', date: '1.1.2026', startedAt: 10, endedAt: 20, durationSec: 10, distanceM: 100, nearestSite: '', findsCount: 0, visibleOnMap: true, points: /** @type {TrackTuplePoint[]} */ ([[48.8, 14.5], [48.801, 14.501]]) }],
+            polygons: [{ id: 20, name: 'P1', category: 'Oblíbené pole', visibleOnMap: true, points: /** @type {Array<[number, number]>} */ ([[48.8, 14.5], [48.801, 14.5], [48.801, 14.501]]), areaM2: 500, createdAt: 20, updatedAt: 20 }],
+            siteMeta: { s1: { siteId: 's1', status: /** @type {SiteFieldStatus} */ (''), rating: 4, visits: [], updatedAt: 1 } }
+        };
+        const incoming = {
+            privateSites: [
+                { id: 'p1', name: 'Pole A', lat: 48.8, lng: 14.5, type: /** @type {SiteType} */ ('safe'), isPrivate: true },
+                { id: 'p2', name: 'Pole B', lat: 48.82, lng: 14.52, type: /** @type {SiteType} */ ('safe'), isPrivate: true }
+            ],
+            finds: [f1, f2],
+            tracks: existing.tracks,
+            polygons: existing.polygons,
+            siteMeta: { s2: { siteId: 's2', status: /** @type {SiteFieldStatus} */ (''), rating: 5, visits: [], updatedAt: 2 } }
+        };
+
+        const res1 = mergeBackupCollections(existing, incoming);
+        assert.equal(res1.finds.length, 2);
+        assert.equal(res1.privateSites.length, 2);
+        assert.equal(res1.tracks.length, 1);
+        assert.equal(res1.polygons.length, 1);
+
+        const res2 = mergeBackupCollections(res1, incoming);
+        assert.equal(res2.finds.length, 2);
+        assert.equal(res2.privateSites.length, 2);
+    });
+
+    it('hashPinPbkdf2 a computeLockoutMs bezpečně hashují PIN bez plaintextu a aktivují exponenciální backoff', async () => {
+        const h1 = await hashPinPbkdf2('2580', '00112233445566778899aabbccddeeff', 10000);
+        const h2 = await hashPinPbkdf2('2580', '00112233445566778899aabbccddeeff', 10000);
+        const h3 = await hashPinPbkdf2('2580', 'ffeeddccbbaa99887766554433221100', 10000);
+        assert.equal(h1, h2);
+        assert.notEqual(h1, h3);
+        assert.equal(h1.includes('2580'), false);
+        assert.equal(computeLockoutMs(3), 0);
+        assert.equal(computeLockoutMs(4), 30000);
+        assert.equal(computeLockoutMs(5), 60000);
+    });
+});
+
+
+
+
