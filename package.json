@@ -6,12 +6,17 @@
   "description": "Lovec Vltavínů – terénní offline PWA mapa nalezišť, GPS stopař výprav a zápisník nálezů",
   "scripts": {
     "build:css": "tailwindcss -i assets/tailwind.input.css -o assets/styles.css --minify",
-    "check:syntax": "node --check js/data.js && node --check js/geo.js && node --check js/weather.js && node --check js/tiles.js && node --check js/storage.js && node --check js/io.js && node --check js/app.js && node --check sw.js",
+    "check:syntax": "node scripts/check-syntax.mjs",
+    "typecheck": "tsc --noEmit && tsc -p tsconfig.sw.json --noEmit",
     "test:unit": "node --test tests/unit.test.mjs",
-    "check": "npm run check:syntax && npm run test:unit"
+    "check": "npm run check:syntax && npm run typecheck && npm run test:unit",
+    "prepare:native": "node scripts/prepare-native.mjs"
   },
   "devDependencies": {
     "@tailwindcss/cli": "^4.1.0",
-    "tailwindcss": "^4.1.0"
+    "@types/leaflet": "^1.9.23",
+    "@types/node": "^26.6.12",
+    "tailwindcss": "^4.1.0",
+    "typescript": "^7.0.2"
   }
 }

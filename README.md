@@ -1,52 +1,85 @@
-# Lovec Vltavínů
+# Lovec Vltavínů (Pro Edice v4)
 
-Terénní mobilní webová aplikace (PWA) pro hledače vltavínů: mapa 199 známých nalezišť v Čechách a na Moravě, GPS stopař „česání pole“, srážkový přehled „Po dešti“, offline stažení mapových výřezů a osobní zápisník nálezů s fotkami v **IndexedDB**.
+Terénní mobilní webová aplikace (**PWA**) pro hledače vltavínů: **199 lokalit** v Čechách a na Moravě, **6 mapových podkladů** vč. **ČÚZK Ortofoto / ZTM / LiDAR DMR 5G**, **4 české GIS překryvy** (**ČGS Geologie**, **AOPK Chráněná území**, **ČÚZK Katastr**, **LPIS**), **GPS stopař s obnovou po pádu**, **5-oblastní srážkový přehled „Po dešti“**, **IndexedDB v5 úložiště**, **sběratelská PNG karta bez GPS** a **kompletní `.zip` archiv** se šifrovaným zámkem PIN/WebAuthn.
 
-## Funkce
+Aplikace funguje přímo jako statický web na HTTPS / GitHub Pages (100 % offline UI bez runtime CDN, lokální fonty `Inter` a `Rajdhani`, lokální Leaflet `1.9.4`) a zároveň je připravena pro zabalení do nativní Android/iOS aplikace přes **Capacitor** (`npm run prepare:native`).
 
-- **Mapa & 3 vrstvy** – 199 výchozích lokalit barevně podle oblasti, **Základní (OSM)**, **Satelitní (Esri)** a **Vrstevnicová (OpenTopoMap)** vrstva pro čtení říčních teras
-- **Směrový radar** – vzdálenost, otočená směrová šipka a světová strana (azimut) k nejbližší lokalitě s okamžitým proklikem na detail
-- **GPS stopař výprav („česání pole“) & Wake Lock** – živý záznam trasy přímo na mapě, počítadlo km a času, držení zapnutého displeje (`Wake Lock`), historie prošlých tras v IndexedDB a export celé stopy i nálezů do GPX pro **Mapy.cz**
-- **Offline stažení výřezu pole** – uložení mapových dlaždic zvolené oblasti do Cache Storage před cestou mimo mobilní signál
-- **Podmínky „Po dešti“** – bezklíčový přehled úhrnu srážek za 24 h / 72 h a výhledu na 24 h (Open-Meteo) s vyhodnocením omytí oranice přímo pro souřadnice lokality (s čistým offline fallbackem)
-- **Mapy.cz & Navigace** – přímé otevření každé lokality i nálezu v Mapy.cz nebo v navigaci
-- **Zápisník, Statistiky & Lightbox** – vyhledávání a filtrování nálezů, automatické přiřazení nejbližší lokality, celoobrazovkový prohlížeč fotek s lupou a swipe posunem, rekordy a grafy rozložení sbírky
-- **100 % offline UI** – předkompilovaný Tailwind CSS v4, lokální Leaflet 1.9.4 a vektorové SVG ikony bez závislosti na runtime CDN
+---
+
+## Hlavní funkce v4
+
+### 1. Mapy, české GIS vrstvy & prostorové nástroje
+- **6 mapových podkladů (Layer Sheet):** **Základní (OSM)**, **ČÚZK Ortofoto ČR**, **Státní mapa ČR (ČÚZK ZTM)**, **LiDAR reliéf (ČÚZK DMR 5G)**, **Esri Satelit** a **OpenTopoMap** — bez barevné inverze u leteckých/reliéfních/státních vrstev v tmavém režimu.
+- **4 české GIS překryvy s regulací průhlednosti:** **Geologická mapa ČGS 1:50 000** (+ klikací litologická sonda v detailu lokality), **AOPK Chráněná území** (+ živá i offline detekce z `assets/data/aopk-protected.json.gz`), **Katastrální mapa (ČÚZK, od z17)** a **Půdní bloky LPIS (MZe)**.
+- **Clustering, Heatmap & vlastní polygony polí:** dynamické shlukování 199 lokalit, **Heatmap** hustoty nálezů s vahami v g, kreslení a editace polygonů polí (výpočet plochy v m² / ha, 5s *Zpět* po smazání) a stahování pojmenovaných **offline oblastí** (Přehled / Standard / Detail pole).
+
+### 2. GPS stopař „česání pole“, kompas & Rychlý pin
+- **Stopař výprav s obnovou po pádu:** průběžný zápis konceptu (`drafts` store v IndexedDB), pauza/pokračování, **šířka záběru (`swath` 3 m / 4 m)**, držení displeje (**Screen Wake Lock**), haptická zpětná vazba a **import GPX** (`<trk>`, `<rte>`, `<wpt>`).
+- **Živý kompas v radaru:** natáčení směrové šipky přes `DeviceOrientation` (s iOS `requestPermission` a čistým fallbackem na azimut k severu), přímý proklik na detail nejbližší lokality.
+- **Rychlý pin v terénu:** jednoklepové označení bodu s přesností GPS pro pozdější doplnění fotek a rozměrů v zápisníku.
+- **Živé varování AOPK během chůze:** okamžité upozornění (vč. offline datasetu) při vstupu do chráněného území.
+
+### 3. Srážkový přehled „Po dešti“ & terénní deník lokalit
+- **Přehled 5 oblastí na Domů (`Kam dnes vyrazit po dešti?`):** Besednicko, Chlumsko, Vrábče (Západ), Morava, Vodňansko (srážky za 24 h / 72 h, výhled 24 h, teplota a hodnocení stavu oranice).
+- **Detail lokality:** teplota půdy (`soil_temperature_0cm`), riziko přízemního mrazu, doba slunečního svitu, odpočet světla do západu slunce, 7denní offline LRU cache (max. 30 záznamů), AOPK statut ochrany, ČGS litologie a osobní deník stavu pole (`Zoráno`, `Podmítka`, `Zarostlé`…), hvězdičky i historie návštěv.
+
+### 4. Rozšířená sbírka, sběratelská PNG karta, CSV & `.zip` archiv
+- **IndexedDB v5 (`lovecVltavinuDB`):** uložení více fotek k jednomu nálezu (`photos`) včetně popisků, tras (`tracks`), polygonů (`polygons`), offline regionů (`offlineRegions`) a konceptů výprav (`drafts`).
+- **Rozměry a štítky:** délka × šířka × tloušťka (mm), štítky (např. *Ježek*, *Muzejní*), vyhledávání napříč zápisníkem bez nutnosti zadávat českou diakritiku.
+- **Fullscreen Lightbox:** vícefotková galerie s **2prstovým pinch-zoomem**, posunem prstem, kolečkem myši, dvojklikem/dvojklepem a navigací šipkami.
+- **Statistiky sbírky:** KPI karty, rekordní nález, výtěžnost (**g/km**), grafy podle stavu/barvy/oblasti a **kalendářní heatmapa aktivity** s filtrem po rocích a navigací měsíců.
+- **Exporty a zálohy:**
+  - **Kompletní `.zip` archiv** (`data.json` + `photos/*.jpg` + `tracks/*.gpx`) s volbou **Sloučit nové záznamy** nebo **Nahradit vše** (i bez mazání 199 výchozích lokalit při resetu databáze).
+  - **Sběratelská PNG karta (`1080×1350`)** bez GPS souřadnic pro bezpečné sdílení nálezů.
+  - **CSV (Excel)** s UTF-8 BOM, oddělovačem `;`, ochranou proti vzorcům a volitelným vyloučením GPS.
+  - **GPX** (`<wpt>` + `<trk>`) pro Mapy.cz.
+
+### 5. Soukromí, zámek aplikace & terénní ergonomie
+- **Soukromý režim:** okamžité skrytí všech soukromých lokalit, nálezů, tras, polygonů, statistik i heatmapy jedním tlačítkem.
+- **Zámek PIN + Biometrie:** hashování PIN kódu pomocí **PBKDF2-SHA256** se solí (bez uložení hesla v plaintextu), exponenciální zpomalení po chybných pokusech a **WebAuthn** (otisk / FaceID / platform authenticator).
+- **Cloud & WebDAV:** volitelná synchronizace `.zip` archivu přes **WebDAV** (`PUT`/`GET`), nativní sdílení a nápověda pro vlastní Google Drive OAuth `Client ID`.
+- **4 motivy vzhledu + přístupnost:** *Systém*, *Světlý*, *Tmavý* a vysoce kontrastní **Přímé slunce** pro čitelnost na poli; vlastní neblokující modály s focus-trapem (0 nativních `alert`/`confirm`), **5s Undo `[Zpět]`** u destruktivních akcí a plná klávesová navigace.
+
+---
 
 ## Spuštění
 
-Aplikace běží přímo jako statický web bez nutnosti build kroku v produkci (GitHub Pages servíruje přímo kořen repozitáře). Service worker a GPS vyžadují HTTPS nebo `localhost`:
+Pro Service Worker, WebAuthn a geolokaci spusťte aplikaci přes lokální HTTP server (nebo otevřete nasazené GitHub Pages přes HTTPS):
 
 ```bash
 python3 -m http.server 8000
 ```
 
-Pak otevřete <http://localhost:8000>. Pro použití v terénu stačí soubory nasadit na libovolný statický hosting s HTTPS (např. GitHub Pages) a v telefonu zvolit „Přidat na plochu“.
+Poté otevřete <http://localhost:8000>.
 
-## Data a úložiště
+---
 
-- **Fotografie a trasy výprav** se ukládají do **IndexedDB** (`lovecVltavinuDB` v2: stores `photos` a `tracks`), takže kapacita není omezena 5 MB limitem `localStorage`.
-- **Metadata nálezů, upravené lokality a nastavení** zůstávají v `localStorage`.
-- Smazáním dat prohlížeče o lokální data přijdete – proto aplikace po změnách nabízí stažení přenosné JSON zálohy (včetně fotek i výprav) nebo export do GPX.
-
-## Vývoj a testy
+## Vývoj, sestavení a testy
 
 ```bash
-npm install
-npm run build:css          # přegeneruje assets/styles.css z assets/tailwind.input.css
-npm run check              # syntaktická kontrola modulů + unit testy (node --test)
-python3 tests/e2e.spec.py  # E2E testy v Chromiu (Playwright, vč. offline SW, IndexedDB, stopaře a počasí)
+npm ci                       # instalace Tailwind CLI, TypeScriptu a dev závislostí
+npm run build:css            # kompilace assets/styles.css z assets/tailwind.input.css
+npm run check                # node --check modulů + tsc kontrola (app i sw.js) + 31 unit testů
+npm run prepare:native       # příprava statického balíčku www/ pro Capacitor (Android / iOS)
+python3 tests/e2e.spec.py    # základní Playwright E2E smoke test
+PYTHONDONTWRITEBYTECODE=1 python3 tests/e2e_comprehensive/run_suite.py --tier all --workers 4
+                             # kompletní sada E2E testů napříč úrovněmi Tier 1–5 (145 testů)
 ```
 
-## Struktura souborů
+---
+
+## Struktura projektu
 
 | Soubor / Složka | Účel |
 | --- | --- |
-| `index.html` | HTML kostra aplikace (4 pohledy, bottom-sheet modály, Lightbox) |
-| `assets/` | zdrojový Tailwind v4 CSS a předkompilovaný minifikovaný `styles.css` |
-| `js/` | ES moduly: `data.js`, `geo.js`, `weather.js`, `tiles.js`, `storage.js`, `io.js`, `app.js` |
-| `vendor/leaflet/` | lokální kopie Leaflet 1.9.4 (JS, CSS, ikony) |
-| `icons/` | vektorový `sprite.svg` pro UI a PWA ikony (`icon.svg`, PNG) |
-| `sw.js` | service worker v4 pro offline shell i stažené mapové výřezy |
-| `manifest.webmanifest` | instalace PWA na plochu |
-| `tests/` | unit testy (`unit.test.mjs`) a E2E Playwright testy (`e2e.spec.py`) |
+| `index.html` | Aplikační kostra (Domů, Mapa, Databáze, Zápisník, bottom-sheet modály, Lightbox, Zámek) |
+| `assets/` | Zdrojový `tailwind.input.css`, kompilovaný `styles.css`, lokální fonty `.woff2` a offline `aopk-protected.json.gz` |
+| `js/` | Modulární ES architektura s `@ts-check`: `data.js`, `geo.js`, `weather.js`, `tiles.js`, `storage.js`, `io.js`, `haptics.js`, `state.js`, `dialogs.js`, `aopk.js`, `cluster.js`, `compass.js`, `map.js`, `tracker.js`, `heatmap.js`, `polygons.js`, `sites.js`, `card.js`, `zip.js`, `cloud.js`, `lock.js`, `logbook.js`, `stats.js`, `lightbox.js`, `app.js` |
+| `types/global.d.ts` | Sdílené TypeScript definice typů a rozhraní pro aplikaci |
+| `vendor/leaflet/` | Lokální Leaflet 1.9.4 (CSS, JS, ikony) |
+| `icons/` | Vektorový `sprite.svg` a PWA ikony (`icon.svg`, PNG, `apple-touch-icon.png`) |
+| `sw.js` | Service Worker pro offline shell, AOPK data a mapové dlaždice |
+| `manifest.webmanifest` | Web App Manifest pro instalaci PWA |
+| `capacitor.config.json` & `scripts/` | Příprava nativního `www/` buildu pro Capacitor |
+| `tests/` | Unit testy (`unit.test.mjs`), smoke E2E (`e2e.spec.py`) a komplexní sada `e2e_comprehensive/` (Tier 1–5) |
+| `.github/workflows/ci.yml` | GitHub Actions CI + Playwright E2E + Lighthouse CI |
