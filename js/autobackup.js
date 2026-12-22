@@ -81,6 +81,8 @@ let rerunWanted = false;
 let lastError = '';
 let progress = '';
 let needsLogin = false;
+/** Mezi přihlášením a odpovědí na nabídku obnovy se nic neodesílá. */
+let deciding = false;
 let googleReady = false;
 let initialized = false;
 
@@ -330,7 +332,7 @@ function cancelTimer() {
  * @returns {void}
  */
 function schedule(delayMs = DEBOUNCE_MS) {
-    if (!isAutoBackupEnabled()) return;
+    if (!isAutoBackupEnabled() || deciding) return;
     cancelTimer();
     timer = window.setTimeout(() => {
         timer = null;
@@ -343,7 +345,7 @@ function schedule(delayMs = DEBOUNCE_MS) {
  * @returns {Promise<boolean>}
  */
 export async function runAutoBackup({ manual = false } = {}) {
-    if (!isAutoBackupEnabled()) return false;
+    if (!isAutoBackupEnabled() || deciding) return false;
     if (running) {
         rerunWanted = true;
         return false;
@@ -434,9 +436,16 @@ async function loginWithGoogle() {
  * @returns {Promise<void>}
  */
 async function completeLogin() {
+    deciding = true;
+    cancelTimer();
     try {
-        if (!await finishGoogleLogin()) return;
+        if (!await finishGoogleLogin()) {
+            deciding = false;
+            if (isAutoBackupEnabled()) schedule(4000);
+            return;
+        }
     } catch (err) {
+        deciding = false;
         toast(err instanceof Error ? err.message : 'Přihlášení se nepovedlo.', 6000);
         return;
     }
@@ -460,6 +469,7 @@ async function completeLogin() {
                 cancelLabel: 'Teď ne'
             });
             if (load) {
+                deciding = false;
                 openRestoreModal();
                 return;
             }
@@ -467,6 +477,7 @@ async function completeLogin() {
     } catch {
         // Seznam se nenačetl; záloha to zkusí sama znovu a řekne proč.
     }
+    deciding = false;
     void runAutoBackup();
 }
 
@@ -839,7 +850,6 @@ export function startAutoBackup() {
         googleReady = ready;
         renderAutoBackupUi();
     });
-    if (isAutoBackupEnabled()) schedule(4000);
     if (hasUserData()) void navigator.storage?.persist?.().catch(() => false);
 }
 

@@ -184,6 +184,36 @@ def test_t1_google_login_backs_up_and_restores_elsewhere(session: TestSession) -
 
 @test_case(
     area=AREA, tier=1, items=(31,),
+    description="Při přihlášení se nic neodešle, dokud člověk neodpoví na nabídku obnovy; smazání z Disku uklidí složku.",
+)
+def test_t1_google_waits_for_restore_answer_and_deletes(session: TestSession) -> None:
+    google = FakeGoogle()
+    google.install(session)
+    google.save({"name": "slozka", "appProperties": {"lovec": "slozka"}}, b"", lambda _r: None)
+    google.save({"name": "stara", "parents": ["soubor0"], "appProperties": {"lovec": "snimek", "nalezy": "7"}}, b"{}", lambda _r: None)
+    page = _open(session)
+    page.locator("#startup-modal [data-action='close-modals']").click()
+    _add_find(page, "Místní kus")
+    locators.nav_button(page, "Domů").click()
+    page.locator("#home-backup-status").click()
+    page.locator("#btn-backup-google").click()
+    answer = page.get_by_role("button", name="Teď ne")
+    expect(answer).to_be_visible(timeout=10000)
+    page.wait_for_timeout(9500)
+    assert len(google.kind("snimek")) == 1, "Nová záloha nesmí předběhnout odpověď"
+    answer.click()
+    page.wait_for_function("(document.querySelector('#home-backup-title')?.textContent || '').startsWith('Zálohováno')")
+    assert len(google.kind("snimek")) == 2
+
+    page.locator("#home-backup-status").click()
+    page.locator("#btn-backup-delete").click()
+    page.get_by_role("button", name="Smazat z Disku").last.click()
+    expect(page.locator("#auto-backup-title")).to_have_text("Automatická záloha je vypnutá")
+    assert google.files == {}
+
+
+@test_case(
+    area=AREA, tier=1, items=(31,),
     description="Zrušené, podvržené i vypršelé přihlášení řekne proč; odhlášení nechá zálohy na Disku.",
 )
 def test_t1_google_login_failures_and_logout(session: TestSession) -> None:

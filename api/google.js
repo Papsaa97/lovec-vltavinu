@@ -132,6 +132,7 @@ export async function POST(req) {
         if (!headers['Access-Control-Allow-Origin']) throw new HttpError(403, 'Odsud se přihlásit nejde.');
         const { id, secret } = credentials();
         if (!id || !secret) throw new HttpError(503, 'Přihlášení přes Google ještě není nastavené.');
+        if (Number(req.headers.get('content-length') || 0) > MAX_BODY) throw new HttpError(413, 'Zpráva je příliš velká.');
         const text = await req.text();
         if (text.length > MAX_BODY) throw new HttpError(413, 'Zpráva je příliš velká.');
         /** @type {any} */
