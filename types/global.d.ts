@@ -463,7 +463,6 @@ declare global {
         pinEnabled: boolean;
         webAuthnEnabled: boolean;
         unsavedChangesCount: number;
-        webdavUrl?: string;
     }
 
     interface LockConfig {

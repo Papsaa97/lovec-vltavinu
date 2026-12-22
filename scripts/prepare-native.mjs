@@ -9,7 +9,7 @@ const WWW_DIR = join(ROOT, 'www');
 rmSync(WWW_DIR, { recursive: true, force: true });
 mkdirSync(WWW_DIR, { recursive: true });
 
-const rootFiles = ['index.html', 'manifest.webmanifest', 'sw.js'];
+const rootFiles = ['index.html', 'google.html', 'soukromi.html', 'manifest.webmanifest', 'sw.js'];
 for (const file of rootFiles) {
     const src = join(ROOT, file);
     if (!existsSync(src)) {

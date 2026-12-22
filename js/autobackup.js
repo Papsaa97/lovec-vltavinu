@@ -1,8 +1,18 @@
 // @ts-check
-// Automatická šifrovaná záloha: hlídá změny, sama je odesílá na server a umí je obnovit na jiném telefonu.
+// Automatická záloha: hlídá změny, sama je odesílá na Google Disk nebo šifrované na server a umí je obnovit jinde.
 
 import { BACKUP_ENDPOINT, STORAGE_AUTO_BACKUP, STORAGE_SITES } from './data.js';
-import { openModal, showConfirm } from './dialogs.js';
+import { closeModals, openModal, showConfirm } from './dialogs.js';
+import {
+    GoogleError,
+    finishGoogleLogin,
+    forgetGoogleAccount,
+    getGoogleAccount,
+    googleStore,
+    isGoogleAvailable,
+    loadGoogleAccount,
+    startGoogleLogin
+} from './google.js';
 import { esc } from './io.js';
 import {
     byId,
@@ -38,12 +48,29 @@ const REQUEST_TIMEOUT_MS = 60000;
 const MAX_SNAPSHOT_BYTES = 10 * 1024 * 1024;
 
 /**
- * @typedef {{ code: string, enabled: boolean, lastAt: number, lastHash: string, lastSummary: string }} AutoBackupConfig
+ * @typedef {{ kind: 'kod' | 'google', code: string, enabled: boolean, lastAt: number, lastHash: string, lastSummary: string }} AutoBackupConfig
  * @typedef {{ id: string, created_at: string, bytes: number, meta: string }} RemoteSnapshot
+ * @typedef {{ finds: number, tracks: number, photos: number }} BackupCounts
+ * @typedef {{ data: Record<string, any>, photos: Record<string, string> }} BackupSnapshot
+ */
+
+/**
+ * Kam se zálohuje. Zbytek souboru neví, jestli jde o Disk, nebo server.
+ * @typedef {{
+ *   id: string,
+ *   photoName: (key: string, size: number) => Promise<string>,
+ *   list: () => Promise<{ photos: Set<string>, snapshots: { id: string, at: string, bytes: number, counts: BackupCounts | null }[] }>,
+ *   prepare: () => Promise<void>,
+ *   putPhoto: (name: string, blob: Blob) => Promise<void>,
+ *   putSnapshot: (snap: BackupSnapshot, counts: BackupCounts, photoNames: string[]) => Promise<void>,
+ *   getSnapshot: (id: string) => Promise<BackupSnapshot>,
+ *   getPhoto: (name: string) => Promise<Uint8Array | null>,
+ *   removeAll: () => Promise<void>
+ * }} BackupStore
  */
 
 /** @type {AutoBackupConfig} */
-let config = { code: '', enabled: false, lastAt: 0, lastHash: '', lastSummary: '' };
+let config = { kind: 'kod', code: '', enabled: false, lastAt: 0, lastHash: '', lastSummary: '' };
 /** @type {{ code: string, keys: import('./vault.js').VaultKeys } | null} */
 let keyCache = null;
 /** @type {number | null} */
@@ -53,6 +80,8 @@ let running = false;
 let rerunWanted = false;
 let lastError = '';
 let progress = '';
+let needsLogin = false;
+let googleReady = false;
 let initialized = false;
 
 class BackupError extends Error {
@@ -73,7 +102,7 @@ function persistConfig() {
 
 /** @returns {boolean} */
 export function isAutoBackupEnabled() {
-    return config.enabled && Boolean(config.code);
+    return config.enabled && (config.kind === 'google' ? Boolean(getGoogleAccount().pecet) : Boolean(config.code));
 }
 
 /**
@@ -144,6 +173,76 @@ function describeCounts(c) {
 }
 
 /**
+ * Šifrovaná záloha na serveru pod kódem.
+ * @param {string} code
+ * @returns {BackupStore}
+ */
+function codeStore(code) {
+    let exists = false;
+    return {
+        id: `kod:${code}`,
+        photoName: async (key, size) => photoVaultName(await keysFor(code), key, size),
+        list: async () => {
+            const keys = await keysFor(code);
+            const remote = await (await api(keys, '/stav')).json();
+            exists = Boolean(remote.existuje);
+            const snapshots = await Promise.all(/** @type {RemoteSnapshot[]} */ (remote.snimky).map(async (s) => {
+                /** @type {BackupCounts | null} */
+                let counts = null;
+                try {
+                    counts = JSON.parse(new TextDecoder().decode(await decryptBytes(keys, base64ToBytes(s.meta), 'meta')));
+                } catch {
+                    // Popis chybí, verze se ukáže jen s velikostí.
+                }
+                return { id: s.id, at: s.created_at, bytes: s.bytes, counts };
+            }));
+            return { photos: new Set(remote.fotky), snapshots };
+        },
+        prepare: async () => {
+            if (!exists) await api(await keysFor(code), '/zalozit', { method: 'POST' });
+        },
+        putPhoto: async (name, blob) => {
+            const keys = await keysFor(code);
+            const plain = new Uint8Array(await blob.arrayBuffer());
+            await api(keys, `/foto/${name}`, { method: 'PUT', body: await encryptBytes(keys, plain, `foto:${name}`) });
+        },
+        putSnapshot: async (snap, counts, photoNames) => {
+            const keys = await keysFor(code);
+            const data = await encryptBytes(keys, await packJson(snap), 'snimek');
+            if (data.length > MAX_SNAPSHOT_BYTES) throw new BackupError('Data jsou na automatickou zálohu příliš velká. Použijte archiv .zip.', 413);
+            const meta = bytesToBase64(await encryptBytes(keys, new TextEncoder().encode(JSON.stringify(counts)), 'meta'));
+            const head = new TextEncoder().encode(JSON.stringify({ meta, fotky: photoNames }));
+            const body = new Uint8Array(4 + head.length + data.length);
+            new DataView(body.buffer).setUint32(0, head.length, true);
+            body.set(head, 4);
+            body.set(data, 4 + head.length);
+            await api(keys, '/snimek', { method: 'POST', body });
+        },
+        getSnapshot: async (id) => {
+            const keys = await keysFor(code);
+            const raw = new Uint8Array(await (await api(keys, `/snimek/${id}`)).arrayBuffer());
+            return unpackJson(await decryptBytes(keys, raw, 'snimek'));
+        },
+        getPhoto: async (name) => {
+            const keys = await keysFor(code);
+            try {
+                const enc = new Uint8Array(await (await api(keys, `/foto/${name}`)).arrayBuffer());
+                return await decryptBytes(keys, enc, `foto:${name}`);
+            } catch (err) {
+                if (err instanceof BackupError && err.status === 404) return null;
+                throw err;
+            }
+        },
+        removeAll: async () => {
+            await api(await keysFor(code), '', { method: 'DELETE' });
+        }
+    };
+}
+
+/** @returns {BackupStore} */
+const currentStore = () => (config.kind === 'google' ? googleStore() : codeStore(config.code));
+
+/**
  * @param {number} ts
  * @returns {string}
  */
@@ -175,8 +274,7 @@ async function uploadSnapshot({ force = false } = {}) {
     // Prázdná aplikace nikdy nic nepřepisuje – po ztrátě dat musí stará záloha zůstat navrchu.
     if (!hasUserData()) return 'empty';
 
-    const code = config.code;
-    const keys = await keysFor(code);
+    const store = currentStore();
     const unsavedAtStart = state.backupStatus.unsavedCount;
     /** @type {{ payload: Record<string, any>, photos: Record<string, Blob> }} */
     const parts = await callAction('logbook:collectBackupParts');
@@ -185,7 +283,7 @@ async function uploadSnapshot({ force = false } = {}) {
     /** @type {Record<string, string>} */
     const photoNames = {};
     for (const [key, blob] of Object.entries(parts.photos)) {
-        photoNames[key] = await photoVaultName(keys, key, blob.size);
+        photoNames[key] = await store.photoName(key, blob.size);
     }
     const hash = await sha256Hex(JSON.stringify([stable, photoNames]));
     if (!force && hash === config.lastHash) {
@@ -193,16 +291,14 @@ async function uploadSnapshot({ force = false } = {}) {
         return 'unchanged';
     }
 
-    const remote = await (await api(keys, '/stav')).json();
-    if (!remote.existuje) await api(keys, '/zalozit', { method: 'POST' });
-    const known = new Set(remote.fotky);
+    const known = (await store.list()).photos;
+    await store.prepare();
     const missing = Object.entries(photoNames).filter(([, name]) => !known.has(name));
     let done = 0;
     for (const [key, name] of missing) {
         progress = `Nahrávám fotky ${++done}/${missing.length}…`;
         renderAutoBackupUi();
-        const plain = new Uint8Array(await parts.photos[key].arrayBuffer());
-        await api(keys, `/foto/${name}`, { method: 'PUT', body: await encryptBytes(keys, plain, `foto:${name}`) });
+        await store.putPhoto(name, parts.photos[key]);
     }
 
     progress = 'Ukládám zálohu…';
@@ -212,17 +308,9 @@ async function uploadSnapshot({ force = false } = {}) {
         tracks: state.tracks.length,
         photos: Object.keys(photoNames).length
     };
-    const data = await encryptBytes(keys, await packJson({ data: parts.payload, photos: photoNames }), 'snimek');
-    if (data.length > MAX_SNAPSHOT_BYTES) throw new BackupError('Data jsou na automatickou zálohu příliš velká. Použijte archiv .zip.', 413);
-    const meta = bytesToBase64(await encryptBytes(keys, new TextEncoder().encode(JSON.stringify(counts)), 'meta'));
-    const head = new TextEncoder().encode(JSON.stringify({ meta, fotky: Object.values(photoNames) }));
-    const body = new Uint8Array(4 + head.length + data.length);
-    new DataView(body.buffer).setUint32(0, head.length, true);
-    body.set(head, 4);
-    body.set(data, 4 + head.length);
-    await api(keys, '/snimek', { method: 'POST', body });
+    await store.putSnapshot({ data: parts.payload, photos: photoNames }, counts, Object.values(photoNames));
 
-    if (config.code !== code) return 'saved';
+    if (currentStore().id !== store.id) return 'saved';
     config.lastAt = Date.now();
     config.lastHash = hash;
     config.lastSummary = describeCounts(counts);
@@ -274,14 +362,16 @@ export async function runAutoBackup({ manual = false } = {}) {
     try {
         const res = await uploadSnapshot({ force: manual });
         lastError = '';
+        needsLogin = false;
         retryStep = 0;
         ok = true;
         if (manual) toast(res === 'empty' ? 'Zatím není co zálohovat.' : 'Záloha je hotová.');
     } catch (err) {
         lastError = err instanceof Error ? err.message : 'Záloha se nezdařila.';
-        const status = err instanceof BackupError ? err.status : 0;
-        // Plné úložiště nebo příliš velká data opakování nespraví.
-        if (status !== 413 && status !== 507) {
+        const status = err instanceof BackupError || err instanceof GoogleError ? err.status : 0;
+        // Plné úložiště, příliš velká data ani neplatné přihlášení opakování nespraví.
+        needsLogin = config.kind === 'google' && status === 401;
+        if (status !== 413 && status !== 507 && !needsLogin) {
             schedule(RETRY_MS[Math.min(retryStep, RETRY_MS.length - 1)]);
             retryStep++;
         }
@@ -300,11 +390,13 @@ export async function runAutoBackup({ manual = false } = {}) {
 
 /**
  * @param {string} code
+ * @param {'kod' | 'google'} [kind]
  * @returns {void}
  */
-function activate(code) {
-    config = { code, enabled: true, lastAt: 0, lastHash: '', lastSummary: '' };
+function activate(code, kind = 'kod') {
+    config = { kind, code, enabled: true, lastAt: 0, lastHash: '', lastSummary: '' };
     lastError = '';
+    needsLogin = false;
     retryStep = 0;
     persistConfig();
     renderAutoBackupUi();
@@ -315,6 +407,7 @@ function activate(code) {
 async function enableAutoBackup() {
     const isNew = !config.code;
     if (isNew) activate(generateBackupCode());
+    else if (config.kind === 'google') activate(config.code);
     else {
         config.enabled = true;
         persistConfig();
@@ -325,6 +418,56 @@ async function enableAutoBackup() {
     void runAutoBackup();
     if (isNew) openCodeModal();
     else toast('Automatická záloha je zapnutá.');
+}
+
+/** @returns {Promise<void>} */
+async function loginWithGoogle() {
+    try {
+        await startGoogleLogin();
+    } catch (err) {
+        toast(err instanceof Error ? err.message : 'Přihlášení se nepovedlo.', 4000);
+    }
+}
+
+/**
+ * Po návratu od Googlu zapne zálohu na Disk, a když tam už něco je, nabídne to načíst.
+ * @returns {Promise<void>}
+ */
+async function completeLogin() {
+    try {
+        if (!await finishGoogleLogin()) return;
+    } catch (err) {
+        toast(err instanceof Error ? err.message : 'Přihlášení se nepovedlo.', 6000);
+        return;
+    }
+    const again = config.kind === 'google' && config.enabled;
+    if (again) config.lastHash = '';
+    else activate(config.code, 'google');
+    needsLogin = false;
+    lastError = '';
+    renderAutoBackupUi();
+    closeModals();
+    toast('Přihlášeno. Záloha půjde na váš Google Disk.', 3500);
+    void navigator.storage?.persist?.().catch(() => false);
+    try {
+        const { snapshots } = await googleStore().list();
+        // Zamčená appka se nejdřív musí odemknout, okno by zámek překrylo.
+        if (snapshots.length && !again && !state.appSettings.pinEnabled) {
+            const load = !hasUserData() || await showConfirm({
+                title: 'Na Disku už zálohu máte',
+                message: 'Chcete z ní data načíst do tohoto telefonu? Co je v telefonu teď, si můžete nechat.',
+                confirmLabel: 'Načíst zálohu',
+                cancelLabel: 'Teď ne'
+            });
+            if (load) {
+                openRestoreModal();
+                return;
+            }
+        }
+    } catch {
+        // Seznam se nenačetl; záloha to zkusí sama znovu a řekne proč.
+    }
+    void runAutoBackup();
 }
 
 /** @returns {void} */
@@ -362,13 +505,21 @@ async function shareCode() {
 async function disableAutoBackup() {
     const ok = await showConfirm({
         title: 'Vypnout automatickou zálohu?',
-        message: 'Nové změny se přestanou odesílat. Uložené zálohy zůstanou a půjdou obnovit stejným kódem.',
+        message: config.kind === 'google'
+            ? 'Telefon se odhlásí a nové změny se přestanou ukládat. Zálohy na vašem Disku zůstanou.'
+            : 'Nové změny se přestanou odesílat. Uložené zálohy zůstanou a půjdou obnovit stejným kódem.',
         confirmLabel: 'Vypnout',
         danger: true
     });
     if (ok) {
         cancelTimer();
         config.enabled = false;
+        if (config.kind === 'google') {
+            forgetGoogleAccount();
+            config = { ...config, kind: 'kod', lastAt: 0, lastHash: '', lastSummary: '' };
+        }
+        lastError = '';
+        needsLogin = false;
         persistConfig();
         toast('Automatická záloha je vypnutá.');
         emit('autobackup:changed');
@@ -378,10 +529,11 @@ async function disableAutoBackup() {
 
 /** @returns {Promise<void>} */
 async function deleteRemoteBackup() {
+    const google = config.kind === 'google';
     const ok = await showConfirm({
-        title: 'Smazat zálohy ze serveru?',
-        message: 'Smažou se všechny uložené verze i fotky na serveru a záloha se vypne. Data v tomto telefonu zůstanou. Smazání nejde vrátit.',
-        confirmLabel: 'Smazat ze serveru',
+        title: google ? 'Smazat zálohy z Disku?' : 'Smazat zálohy ze serveru?',
+        message: `Smažou se všechny uložené verze i fotky ${google ? 've složce appky na vašem Disku' : 'na serveru'} a záloha se vypne. Data v tomto telefonu zůstanou. Smazání nejde vrátit.`,
+        confirmLabel: google ? 'Smazat z Disku' : 'Smazat ze serveru',
         danger: true
     });
     if (ok) {
@@ -392,9 +544,10 @@ async function deleteRemoteBackup() {
             // Rozjetá záloha by po smazání nahrála data znovu.
             while (running) await new Promise((r) => setTimeout(r, 200));
             cancelTimer();
-            await api(await keysFor(config.code), '', { method: 'DELETE' });
-            config = { code: '', enabled: false, lastAt: 0, lastHash: '', lastSummary: '' };
-            toast('Zálohy byly ze serveru smazány.');
+            await currentStore().removeAll();
+            if (google) forgetGoogleAccount();
+            config = { kind: 'kod', code: google ? config.code : '', enabled: false, lastAt: 0, lastHash: '', lastSummary: '' };
+            toast(google ? 'Zálohy jsou z Disku smazané.' : 'Zálohy byly ze serveru smazány.');
         } catch (err) {
             config.enabled = wasEnabled;
             toast(err instanceof Error ? err.message : 'Smazání se nezdařilo.', 4000);
@@ -411,18 +564,26 @@ function reopenSettings() {
 }
 
 // --- OBNOVA ---
-/** @type {string} */
-let restoreCode = '';
+/** @type {BackupStore | null} */
+let restoreStore = null;
 
-/** @returns {void} */
-function openRestoreModal() {
+/**
+ * Přihlášený k Disku vidí rovnou svoje verze, ostatní zadají kód.
+ * @param {boolean} [byCode]
+ * @returns {void}
+ */
+function openRestoreModal(byCode = false) {
+    const google = !byCode && config.kind === 'google' && isAutoBackupEnabled();
+    byId('backup-restore-by-code')?.classList.toggle('hidden', google);
+    byId('btn-backup-restore-code')?.classList.toggle('hidden', !google);
     const input = inputEl('backup-restore-code');
     if (input) input.value = config.code ? formatBackupCode(config.code) : '';
     const list = byId('backup-versions-list');
     if (list) list.innerHTML = '';
     setRestoreStatus('');
-    openModal(byId('backup-restore-modal'), '#backup-restore-code');
-    if (config.code) void loadVersions();
+    openModal(byId('backup-restore-modal'), google ? null : '#backup-restore-code');
+    if (google) void showVersions(googleStore());
+    else if (config.code) void loadVersions();
 }
 
 /**
@@ -447,37 +608,39 @@ async function loadVersions() {
         setRestoreStatus('Kód má mít 25 znaků v pěti skupinách.', true);
         return;
     }
-    restoreCode = code;
+    await showVersions(codeStore(code));
+}
+
+/**
+ * @param {BackupStore} store
+ * @returns {Promise<void>}
+ */
+async function showVersions(store) {
+    restoreStore = store;
     setRestoreStatus('Hledám zálohy…');
     try {
-        const keys = await keysFor(code);
-        const remote = await (await api(keys, '/stav')).json();
-        if (restoreCode !== code) return;
-        /** @type {RemoteSnapshot[]} */
-        const snaps = remote.snimky;
-        if (!snaps.length) {
-            setRestoreStatus('Pod tímto kódem žádná záloha není. Zkontrolujte, jestli je opsaný správně.', true);
+        const { snapshots } = await store.list();
+        if (restoreStore !== store) return;
+        if (!snapshots.length) {
+            setRestoreStatus(store.id.startsWith('google')
+                ? 'Na Disku zatím žádná záloha není.'
+                : 'Pod tímto kódem žádná záloha není. Zkontrolujte, jestli je opsaný správně.', true);
             return;
         }
-        const rows = await Promise.all(snaps.map(async (s) => {
-            let info = '';
-            try {
-                const plain = await decryptBytes(keys, base64ToBytes(s.meta), 'meta');
-                info = describeCounts(JSON.parse(new TextDecoder().decode(plain)));
-            } catch {
-                info = `${Math.max(1, Math.round(s.bytes / 1024))} kB`;
-            }
-            const when = new Date(s.created_at).toLocaleString('cs-CZ', { dateStyle: 'medium', timeStyle: 'short' });
+        const rows = snapshots.map((s) => {
+            const info = s.counts ? describeCounts(s.counts) : `${Math.max(1, Math.round(s.bytes / 1024))} kB`;
+            const when = new Date(s.at).toLocaleString('cs-CZ', { dateStyle: 'medium', timeStyle: 'short' });
             return `
             <button type="button" data-action="backup-restore-version" data-snapshot-id="${esc(s.id)}" class="version-row surface-card">
                 <span class="version-when">${esc(when)}</span>
                 <span class="version-info">${esc(info)}</span>
             </button>`;
-        }));
+        });
         setRestoreStatus('Vyberte verzi. Pak se zeptám, jestli ji sloučit, nebo jí nahradit data v telefonu.');
+        const list = byId('backup-versions-list');
         if (list) list.innerHTML = rows.join('');
     } catch (err) {
-        setRestoreStatus(err instanceof Error ? err.message : 'Zálohy se nepodařilo načíst.', true);
+        if (restoreStore === store) setRestoreStatus(err instanceof Error ? err.message : 'Zálohy se nepodařilo načíst.', true);
     }
 }
 
@@ -486,15 +649,13 @@ async function loadVersions() {
  * @returns {Promise<void>}
  */
 async function restoreVersion(snapshotId) {
-    const code = restoreCode;
-    if (!code) return;
+    const store = restoreStore;
+    if (!store) return;
     const buttons = /** @type {NodeListOf<HTMLButtonElement>} */ (document.querySelectorAll('#backup-versions-list button'));
     buttons.forEach((b) => { b.disabled = true; });
     try {
-        const keys = await keysFor(code);
         setRestoreStatus('Stahuji zálohu…');
-        const raw = new Uint8Array(await (await api(keys, `/snimek/${snapshotId}`)).arrayBuffer());
-        const snap = await unpackJson(await decryptBytes(keys, raw, 'snimek'));
+        const snap = await store.getSnapshot(snapshotId);
         const entries = /** @type {[string, string][]} */ (Object.entries(snap.photos || {}));
         /** @type {Record<string, Uint8Array>} */
         const photos = {};
@@ -502,19 +663,16 @@ async function restoreVersion(snapshotId) {
         for (let i = 0; i < entries.length; i++) {
             const [key, name] = entries[i];
             setRestoreStatus(`Stahuji fotky ${i + 1}/${entries.length}…`);
-            try {
-                const enc = new Uint8Array(await (await api(keys, `/foto/${name}`)).arrayBuffer());
-                photos[key] = await decryptBytes(keys, enc, `foto:${name}`);
-            } catch (err) {
-                // Chybějící jednotlivá fotka nesmí zablokovat obnovu zbytku; výpadek sítě ano.
-                if (!(err instanceof BackupError) || err.status !== 404) throw err;
-                failed++;
-            }
+            // Chybějící jednotlivá fotka nesmí zablokovat obnovu zbytku; výpadek sítě ano.
+            const bytes = await store.getPhoto(String(name));
+            if (bytes) photos[key] = bytes;
+            else failed++;
         }
         const zip = await createBackupZip({ dataObj: snap.data, photos });
         const staged = await callAction('logbook:stageImportBytes', zip, 'zaloha.zip');
         if (staged && failed) toast(`${plural(failed, 'fotka', 'fotky', 'fotek')} se v záloze nenašlo.`, 4000);
-        if (staged && code !== config.code) pendingAdoptCode = code;
+        const code = store.id.startsWith('kod:') ? store.id.slice(4) : '';
+        if (staged && code && code !== config.code && config.kind !== 'google') pendingAdoptCode = code;
     } catch (err) {
         buttons.forEach((b) => { b.disabled = false; });
         setRestoreStatus(err instanceof Error ? err.message : 'Obnova se nezdařila.', true);
@@ -553,6 +711,7 @@ export function renderAutoBackupUi() {
     let detail = 'Když telefon ztratíte nebo vymažete prohlížeč, přijdete o nálezy.';
     if (enabled) {
         title = mode === 'busy' ? (progress || 'Zálohuji…') : (config.lastAt ? `Zálohováno ${describeAge(config.lastAt)}` : 'Záloha je zapnutá');
+        if (needsLogin) title = 'Přihlaste se znovu';
         detail = lastError || (state.appSettings.privateMode ? 'Počty jsou v soukromém režimu skryté.' : config.lastSummary) || 'První záloha proběhne po uložení nálezu.';
         if (mode === 'error' && !config.lastAt) title = 'Zatím nezálohováno';
     }
@@ -565,11 +724,39 @@ export function renderAutoBackupUi() {
         const d = byId(`${prefix}-detail`);
         if (d) d.textContent = detail;
     }
+    const google = enabled && config.kind === 'google';
+    const account = byId('backup-account');
+    if (account) {
+        account.classList.toggle('hidden', !google);
+        account.textContent = `Google Disk · ${getGoogleAccount().email || 'přihlášeno'}`;
+    }
+    const login = byId('btn-backup-google');
+    if (login) {
+        login.classList.toggle('hidden', !googleReady || (google && !needsLogin));
+        const label = login.querySelector('span');
+        if (label) label.textContent = enabled && !google ? 'Přejít na Google Disk' : 'Přihlásit přes Google';
+    }
+    byId('btn-startup-google')?.classList.toggle('hidden', !googleReady);
+    const enable = byId('btn-backup-enable');
+    if (enable) {
+        enable.textContent = googleReady ? 'Bez účtu, s kódem' : 'Zapnout automatickou zálohu';
+        enable.dataset.quiet = String(googleReady);
+    }
+    const note = byId('backup-note');
+    if (note) {
+        note.textContent = google
+            ? 'Záloha je ve složce „Lovec Vltavínů – záloha“ na vašem Disku. Jiné soubory appka nevidí.'
+            : 'Bez účtu se data zašifrují v telefonu a obnoví je jen záložní kód.';
+    }
+    const off = byId('btn-backup-disable');
+    if (off) off.textContent = google ? 'Odhlásit' : 'Vypnout';
+    const del = byId('btn-backup-delete');
+    if (del) del.textContent = google ? 'Smazat z Disku' : 'Smazat ze serveru';
     byId('btn-backup-enable')?.classList.toggle('hidden', enabled);
     byId('btn-backup-now')?.classList.toggle('hidden', !enabled);
-    byId('btn-backup-code')?.classList.toggle('hidden', !hasCode);
+    byId('btn-backup-code')?.classList.toggle('hidden', !hasCode || google);
     byId('btn-backup-disable')?.classList.toggle('hidden', !enabled);
-    byId('btn-backup-delete')?.classList.toggle('hidden', !hasCode);
+    byId('btn-backup-delete')?.classList.toggle('hidden', !hasCode && !google);
     const now = byId('btn-backup-now');
     if (now instanceof HTMLButtonElement) now.disabled = running;
 }
@@ -580,10 +767,13 @@ export function initAutoBackup() {
     initialized = true;
 
     const raw = readJSON(STORAGE_AUTO_BACKUP);
+    loadGoogleAccount();
     const code = raw && typeof raw === 'object' ? normalizeBackupCode(raw.code) : null;
-    if (code) {
+    const google = raw?.kind === 'google' && Boolean(getGoogleAccount().pecet);
+    if (code || google) {
         config = {
-            code,
+            kind: google ? 'google' : 'kod',
+            code: code || '',
             enabled: Boolean(raw.enabled),
             lastAt: Math.max(0, Number(raw.lastAt) || 0),
             lastHash: typeof raw.lastHash === 'string' ? raw.lastHash : '',
@@ -598,7 +788,9 @@ export function initAutoBackup() {
     registerAction('backup-show-code', openCodeModal);
     registerAction('backup-copy-code', copyCode);
     registerAction('backup-share-code', shareCode);
-    registerAction('backup-open-restore', openRestoreModal);
+    registerAction('backup-google', loginWithGoogle);
+    registerAction('backup-open-restore', () => openRestoreModal());
+    registerAction('backup-restore-by-code', () => openRestoreModal(true));
     registerAction('backup-load-versions', loadVersions);
 
     byId('backup-versions-list')?.addEventListener('click', (e) => {
@@ -641,6 +833,12 @@ export function initAutoBackup() {
  */
 export function startAutoBackup() {
     renderAutoBackupUi();
+    void completeLogin();
+    // Přihlášení se nabídne, až když ho server opravdu umí.
+    void isGoogleAvailable().then((ready) => {
+        googleReady = ready;
+        renderAutoBackupUi();
+    });
     if (isAutoBackupEnabled()) schedule(4000);
     if (hasUserData()) void navigator.storage?.persist?.().catch(() => false);
 }

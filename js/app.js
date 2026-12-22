@@ -130,7 +130,7 @@ import {
 } from './logbook.js';
 import { fetchBatchWeatherRegions } from './weather.js';
 import { initAutoBackup, isAutoBackupEnabled, renderAutoBackupUi, startAutoBackup } from './autobackup.js';
-import { initCloud, syncCloudInputsFromSettings } from './cloud.js';
+import { initCloud } from './cloud.js';
 import { initCrosshair, syncCrosshair } from './crosshair.js';
 import { initGroup } from './group.js';
 import { initIntro } from './intro.js';
@@ -165,7 +165,6 @@ function loadAppSettings() {
     state.appSettings.pinEnabled = Boolean(raw.pinEnabled);
     state.appSettings.webAuthnEnabled = Boolean(raw.webAuthnEnabled);
     if (UI_SIZES.includes(raw.uiSize)) state.appSettings.uiSize = raw.uiSize;
-    if (typeof raw.webdavUrl === 'string') state.appSettings.webdavUrl = raw.webdavUrl;
     const savedUnsaved = Math.max(0, Math.trunc(Number(raw.unsavedChangesCount) || 0));
     state.backupStatus.unsavedCount = savedUnsaved;
     state.appSettings.unsavedChangesCount = savedUnsaved;
@@ -225,11 +224,10 @@ function openSettingsModal(focusSection = 'security') {
     const hapticsCb = inputEl('settings-haptics');
     if (hapticsCb) hapticsCb.checked = state.appSettings.hapticsEnabled !== false;
     renderLockSettingsUi();
-    syncCloudInputsFromSettings();
     renderAutoBackupUi();
     syncSizeInputs();
     byId('settings-scroll')?.scrollTo(0, 0);
-    const focus = { security: '#settings-haptics', cloud: '#btn-backup-enable', size: 'input[name="ui-size"]:checked' };
+    const focus = { security: '#settings-haptics', cloud: null, size: 'input[name="ui-size"]:checked' };
     openModal(byId('settings-modal'), focus[focusSection]);
 }
 

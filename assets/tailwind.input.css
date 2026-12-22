@@ -1336,6 +1336,30 @@ html.dark .intro-hint { color: #a7b5ae; }
 .settings-summary::after { content: "+"; font-size: 1.4rem; font-weight: 600; opacity: 0.6; }
 details[open] > .settings-summary::after { content: "\2212"; }
 
+.google-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    width: 100%;
+    padding: 0 14px;
+    border: 1px solid #747775;
+    border-radius: 12px;
+    background: #ffffff;
+    color: #1f1f1f;
+    font-size: 0.95rem;
+    font-weight: 700;
+}
+
+.google-btn.hidden { display: none; }
+
+#btn-backup-enable[data-quiet="true"] {
+    background: transparent;
+    color: inherit;
+    box-shadow: none;
+    border: 1px solid rgba(120, 140, 130, 0.5);
+}
+
 .place-card {
     display: flex;
     align-items: flex-start;

@@ -769,6 +769,7 @@
             <h3 id="startup-modal-title" class="text-lg font-bold mb-2 text-gray-800 dark:text-white">Vítejte</h3>
             <p class="text-sm opacity-75 mb-6">Máte už nálezy z jiného telefonu nebo prohlížeče?</p>
             <div class="flex flex-col gap-3">
+                <button type="button" id="btn-startup-google" data-action="backup-google" class="google-btn hidden"><svg viewBox="0 0 48 48" width="20" height="20" aria-hidden="true"><path fill="#4285F4" d="M45.1 24.5c0-1.6-.1-2.700-.4-4H24v7.300h12.100c-.2 2-1.600 4.900-4.500 6.900l6.900 5.400c4.100-3.800 6.600-9.400 6.600-15.600z"/><path fill="#34A853" d="M24 46c5.900 0 10.900-2 14.500-5.300l-6.900-5.400c-1.900 1.300-4.400 2.200-7.600 2.200-5.800 0-10.700-3.800-12.500-9.100l-7.100 5.500C8 41.100 15.400 46 24 46z"/><path fill="#FBBC05" d="M11.500 28.400a13.500 13.500 0 0 1 0-8.700l-7.100-5.600a22 22 0 0 0 0 19.800z"/><path fill="#EA4335" d="M24 10.700c4.100 0 6.900 1.800 8.500 3.300l6.200-6C34.900 4.400 29.900 2 24 2 15.400 2 8 6.900 4.400 14.100l7.100 5.600C13.300 14.400 18.200 10.700 24 10.700z"/></svg><span>Přihlásit přes Google</span></button>
                 <button type="button" data-action="backup-open-restore" class="w-full py-3 bg-emerald-600 text-white font-bold rounded-xl shadow hover:bg-emerald-700">Mám záložní kód</button>
                 <label class="w-full py-3 bg-gray-100 dark:bg-gray-800 text-gray-800 dark:text-white font-bold rounded-xl cursor-pointer block">
                     <input type="file" id="startup-import-input" class="hidden" accept=".json,.zip,application/json,application/zip">
@@ -1185,11 +1186,14 @@
                     <svg class="icon w-5 h-5" aria-hidden="true"><use href="icons/sprite.svg#x"></use></svg>
                 </button>
             </div>
+            <div id="backup-restore-by-code">
             <label for="backup-restore-code" class="block text-sm font-bold text-gray-700 dark:text-gray-200 mb-1">Záložní kód</label>
             <input type="text" id="backup-restore-code" class="field-input font-mono" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXXX-XXXXX-XXXXX-XXXXX-XXXXX">
             <button type="button" id="btn-backup-load" data-action="backup-load-versions" class="flex items-center justify-center gap-2 rounded-xl font-bold text-sm px-3 bg-emerald-600 hover:bg-emerald-700 text-white shadow w-full mt-2">Najít zálohy</button>
+            </div>
             <p id="backup-restore-status" class="backup-status-line hidden" role="status" aria-live="polite"></p>
             <div id="backup-versions-list" class="space-y-2 mt-2"></div>
+            <button type="button" id="btn-backup-restore-code" data-action="backup-restore-by-code" class="hidden w-full mt-3 text-sm font-bold underline">Mám záložní kód</button>
         </div>
     </div>
 
@@ -1212,7 +1216,9 @@
                             <div id="auto-backup-detail" class="backup-detail"></div>
                         </div>
                     </div>
+                    <p id="backup-account" class="hidden text-sm font-bold text-gray-700 dark:text-gray-200 break-words"></p>
                     <div class="grid grid-cols-2 gap-2">
+                        <button type="button" id="btn-backup-google" data-action="backup-google" class="google-btn hidden col-span-2"><svg viewBox="0 0 48 48" width="20" height="20" aria-hidden="true"><path fill="#4285F4" d="M45.1 24.5c0-1.6-.1-2.700-.4-4H24v7.300h12.100c-.2 2-1.600 4.900-4.500 6.900l6.900 5.400c4.100-3.800 6.600-9.400 6.600-15.600z"/><path fill="#34A853" d="M24 46c5.900 0 10.900-2 14.500-5.300l-6.900-5.400c-1.900 1.300-4.400 2.200-7.600 2.200-5.800 0-10.700-3.800-12.500-9.100l-7.100 5.500C8 41.100 15.400 46 24 46z"/><path fill="#FBBC05" d="M11.500 28.400a13.500 13.500 0 0 1 0-8.700l-7.100-5.600a22 22 0 0 0 0 19.800z"/><path fill="#EA4335" d="M24 10.700c4.100 0 6.900 1.800 8.500 3.300l6.200-6C34.900 4.400 29.900 2 24 2 15.400 2 8 6.900 4.400 14.100l7.100 5.600C13.300 14.400 18.200 10.700 24 10.700z"/></svg><span>Přihlásit přes Google</span></button>
                         <button type="button" id="btn-backup-enable" data-action="backup-enable" class="flex items-center justify-center gap-2 rounded-xl font-bold text-sm px-3 bg-emerald-600 hover:bg-emerald-700 text-white shadow col-span-2">Zapnout automatickou zálohu</button>
                         <button type="button" id="btn-backup-now" data-action="backup-now" class="hidden flex items-center justify-center gap-2 rounded-xl font-bold text-sm px-3 bg-emerald-600 hover:bg-emerald-700 text-white shadow col-span-2">Zálohovat teď</button>
                         <button type="button" id="btn-backup-code" data-action="backup-show-code" class="hidden flex items-center justify-center gap-2 rounded-xl font-bold text-sm px-3 bg-gray-100 dark:bg-gray-800 text-gray-800 dark:text-gray-100">Záložní kód</button>
@@ -1220,7 +1226,7 @@
                         <button type="button" id="btn-backup-disable" data-action="backup-disable" class="hidden flex items-center justify-center gap-2 rounded-xl font-bold text-sm px-3 bg-gray-100 dark:bg-gray-800 text-gray-800 dark:text-gray-100">Vypnout</button>
                         <button type="button" id="btn-backup-delete" data-action="backup-delete" class="hidden flex items-center justify-center gap-2 rounded-xl font-bold text-sm px-3 bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-300">Smazat ze serveru</button>
                     </div>
-                    <p class="text-xs text-gray-500 dark:text-gray-400 leading-snug">Bez registrace. Data se zašifrují v telefonu, takže místa nálezů na serveru nikdo nepřečte.</p>
+                    <p id="backup-note" class="text-xs text-gray-500 dark:text-gray-400 leading-snug"></p>
                 </section>
 
                 <fieldset class="surface-card p-3 rounded-xl">
@@ -1255,25 +1261,8 @@
                     <button type="button" id="btn-enroll-biometrics" data-action="enroll-biometrics" class="w-full py-2 px-3 bg-sky-50 dark:bg-sky-950/40 text-sky-800 dark:text-sky-200 font-bold rounded-lg">Aktivovat biometrii (WebAuthn)</button>
                 </details>
 
-                <details id="cloud-settings-section" class="surface-card p-3 rounded-xl space-y-2.5">
-                    <summary class="settings-summary">Vlastní úložiště (WebDAV) a soubor ZIP</summary>
-                    <div class="space-y-2">
-                        <div>
-                            <label for="webdav-url" class="block text-[11px] font-bold text-gray-500 dark:text-gray-400 mb-1">WebDAV URL zálohy</label>
-                            <input type="url" id="webdav-url" name="webdav_url" class="field-input text-xs" placeholder="https://webdav.example.cz/lovec/backup.zip">
-                        </div>
-                        <div class="grid grid-cols-2 gap-2">
-                            <input type="text" id="webdav-user" name="webdav_user" class="field-input text-xs" placeholder="WebDAV uživatel" aria-label="WebDAV uživatel">
-                            <input type="password" id="webdav-password" name="webdav_password" class="field-input text-xs" placeholder="WebDAV heslo" aria-label="WebDAV heslo">
-                        </div>
-                        <div class="grid grid-cols-2 gap-2">
-                            <button type="button" id="btn-webdav-upload" data-action="webdav-upload" class="py-2 px-2.5 bg-emerald-600 text-white font-bold rounded-lg hover:bg-emerald-700">Nahrát na WebDAV</button>
-                            <button type="button" id="btn-webdav-download" data-action="webdav-download" class="py-2 px-2.5 bg-sky-600 text-white font-bold rounded-lg hover:bg-sky-700">Stáhnout z WebDAV</button>
-                        </div>
-                        <button type="button" id="btn-share-zip" data-action="share-zip" class="w-full py-2 px-2.5 bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-200 font-bold rounded-lg">Sdílet zálohu (.zip)</button>
-                        <div id="webdav-status" role="alert" aria-live="polite" class="hidden"></div>
-                    </div>
-                </details>
+                <button type="button" id="btn-share-zip" data-action="share-zip" class="w-full px-3 bg-gray-100 dark:bg-gray-800 text-gray-800 dark:text-gray-100 font-bold rounded-xl">Poslat zálohu jako soubor</button>
+                <p class="text-center"><a href="soukromi.html" class="underline">Zásady soukromí</a></p>
             </div>
 
             <button type="button" data-action="close-modals" class="w-full mt-4 py-2.5 bg-gray-100 dark:bg-gray-800 font-bold rounded-xl text-gray-700 dark:text-gray-200">Hotovo</button>
