@@ -133,6 +133,7 @@ import { initAutoBackup, isAutoBackupEnabled, renderAutoBackupUi, startAutoBacku
 import { initCloud, syncCloudInputsFromSettings } from './cloud.js';
 import { initCrosshair, syncCrosshair } from './crosshair.js';
 import { initGroup } from './group.js';
+import { initIntro } from './intro.js';
 import { initParking, renderParking } from './parking.js';
 import { initFieldSheet } from './fieldsheet.js';
 import { initPlaces } from './places.js';
@@ -164,7 +165,6 @@ function loadAppSettings() {
     state.appSettings.pinEnabled = Boolean(raw.pinEnabled);
     state.appSettings.webAuthnEnabled = Boolean(raw.webAuthnEnabled);
     if (UI_SIZES.includes(raw.uiSize)) state.appSettings.uiSize = raw.uiSize;
-    if (typeof raw.googleClientId === 'string') state.appSettings.googleClientId = raw.googleClientId;
     if (typeof raw.webdavUrl === 'string') state.appSettings.webdavUrl = raw.webdavUrl;
     const savedUnsaved = Math.max(0, Math.trunc(Number(raw.unsavedChangesCount) || 0));
     state.backupStatus.unsavedCount = savedUnsaved;
@@ -218,7 +218,7 @@ function togglePrivateMode() {
 }
 
 /**
- * @param {'security' | 'cloud'} [focusSection]
+ * @param {'security' | 'cloud' | 'size'} [focusSection]
  * @returns {void}
  */
 function openSettingsModal(focusSection = 'security') {
@@ -229,7 +229,8 @@ function openSettingsModal(focusSection = 'security') {
     renderAutoBackupUi();
     syncSizeInputs();
     byId('settings-scroll')?.scrollTo(0, 0);
-    openModal(byId('settings-modal'), focusSection === 'cloud' ? '#btn-backup-enable' : '#settings-haptics');
+    const focus = { security: '#settings-haptics', cloud: '#btn-backup-enable', size: 'input[name="ui-size"]:checked' };
+    openModal(byId('settings-modal'), focus[focusSection]);
 }
 
 // --- VELIKOST OVLÁDÁNÍ ---
@@ -812,6 +813,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     initQuickPhoto();
     initPlaces();
     initGroup();
+    initIntro();
     initAutoBackup();
 
     on('finds:changed', updateHomeSummary);
@@ -872,6 +874,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     updateHomeSummary();
     void renderHomeWeatherDashboard();
     callAction('places:refresh');
+    callAction('intro:start');
     await renderLogbook();
 
     const hasCustomSites = localStorage.getItem(STORAGE_SITES) !== null

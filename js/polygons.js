@@ -560,6 +560,7 @@ export function initPolygons() {
     if (polygonsInitialized) return;
     polygonsInitialized = true;
     registerAction('polygons:refresh', refreshPolygonsOnMap);
+    registerAction('polygons:draw', startPolygonDrawing);
     registerAction('polygons:isDrawing', isPolygonDrawingActive);
     registerAction('polygons:onMapClick', handlePolygonMapClick);
     registerAction('polygons:edit', startEditingPolygon);

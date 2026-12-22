@@ -62,6 +62,7 @@ const SHELL = [
     './js/quickphoto.js',
     './js/places.js',
     './js/group.js',
+    './js/intro.js',
     './js/lock.js',
     './js/logbook.js',
     './js/stats.js',

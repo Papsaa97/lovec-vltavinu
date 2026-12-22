@@ -45,6 +45,7 @@ def _open_cloud_or_settings(page: Page, prefer_pattern: str) -> Locator:
         direct.first.click()
         dlg = locators.open_dialog(page)
         expect(dlg).to_be_visible()
+        locators.expand_settings(dlg)
         return dlg
     locators.nav_button(page, "Domů").click()
     settings_btn = page.get_by_role("button", name=re.compile(r"Nastavení|Zabezpečení|Cloud", re.I)).first
@@ -52,6 +53,7 @@ def _open_cloud_or_settings(page: Page, prefer_pattern: str) -> Locator:
     settings_btn.click()
     dlg = locators.open_dialog(page)
     expect(dlg).to_be_visible()
+    locators.expand_settings(dlg)
     return dlg
 
 

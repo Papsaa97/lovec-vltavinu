@@ -37,6 +37,7 @@ export const STORAGE_AUTO_BACKUP = "vltavinAutoBackup_v1";
 export const STORAGE_PARKING = "vltavinParking_v1";
 export const STORAGE_ROW_GUIDE = "vltavinRowGuide_v1";
 export const STORAGE_GROUP = "vltavinGroup_v1";
+export const STORAGE_INTRO = "vltavinIntro_v1";
 /** Server automatické zálohy (viz supabase/functions/lovec-zaloha). Přijímá jen data zašifrovaná v telefonu. */
 export const BACKUP_ENDPOINT = "https://fmqwugvrnaxedqnyxipc.supabase.co/functions/v1/lovec-zaloha";
 export const GROUP_ENDPOINT = "https://fmqwugvrnaxedqnyxipc.supabase.co/functions/v1/lovec-vyprava";

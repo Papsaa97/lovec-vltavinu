@@ -41,6 +41,7 @@ import {
     sanitizeSiteMetaMap,
     sanitizeTrack
 } from '../js/io.js';
+import { sanitizePosition, sanitizeSharedTrack } from '../js/group.js';
 import { consentStatus, sanitizeConsent, scorePlace } from '../js/fields.js';
 import { buildFieldPlan, createGuide, isRowDone, locateOnRow, longestEdgeAngle, markWalked, nextRow, seedWalked, stepGuide } from '../js/rows.js';
 import {
@@ -52,7 +53,9 @@ import {
     normalizeBackupCode,
     packJson,
     photoVaultName,
-    unpackJson
+    unpackJson,
+    deriveTripKeys,
+    TRIP_CODE_LENGTH
 } from '../js/vault.js';
 import { createBackupZip, extractBackupZip } from '../js/zip.js';
 import { computeLockoutMs, hashPinPbkdf2 } from '../js/lock.js';
@@ -1113,7 +1116,7 @@ describe('v6 Řádky v poli, souhlas a doporučení (js/rows.js, js/fields.js)',
         const plan = buildFieldPlan(field, 3, longestEdgeAngle(field));
         assert.equal(plan?.rows.length, 10);
         assert.ok(Math.abs((plan?.lengthM ?? 0) - 1000) < 2);
-        assert.equal(buildFieldPlan(field, 3, 90)?.rows.length, 33);
+        assert.equal(buildFieldPlan(field, 3, 90)?.rows.length, 34);
         assert.equal(buildFieldPlan([at(0, 0), at(9000, 0), at(9000, 9000)], 3, 0), null);
     });
 
@@ -1222,5 +1225,40 @@ describe('v6 Řádky v poli, souhlas a doporučení (js/rows.js, js/fields.js)',
         assert.ok(good.score > visited.score && visited.score > frozen.score);
         assert.ok(good.reasons.some((r) => r.text === 'omyté deštěm (12 mm)' && r.good));
         assert.ok(frozen.reasons.some((r) => /zmrzlá/.test(r.text) && !r.good));
+    });
+});
+
+describe('v6 Společná výprava (js/group.js, js/vault.js)', () => {
+    it('stejný kód dá stejný klíč, jiný kód ani jiný člen zprávu nepřečte', async () => {
+        const code = generateBackupCode(TRIP_CODE_LENGTH);
+        assert.equal(normalizeBackupCode(code.toLowerCase().replace(/(.{4})/g, '$1-'), TRIP_CODE_LENGTH), code);
+        const [a, b, other] = await Promise.all([deriveTripKeys(code), deriveTripKeys(code), deriveTripKeys('000000000000')]);
+        assert.match(a.token, /^[0-9a-f]{64}$/);
+        assert.equal(a.token, b.token);
+        assert.notEqual(a.token, other.token);
+        const sealed = await encryptBytes(a, await packJson({ n: 'Michal' }), 'poloha:aa');
+        assert.deepEqual(await unpackJson(await decryptBytes(b, sealed, 'poloha:aa')), { n: 'Michal' });
+        await assert.rejects(decryptBytes(other, sealed, 'poloha:aa'));
+        await assert.rejects(decryptBytes(b, sealed, 'poloha:bb'), 'zprávu nejde podstrčit za jiného člena');
+    });
+
+    it('malá zpráva, která by se rozbalila do obřích dat, se odmítne', async () => {
+        const bomb = await packJson('0'.repeat(5_000_000));
+        assert.ok(bomb.length < 20000);
+        await assert.rejects(unpackJson(bomb, 400000), /příliš velká/);
+    });
+
+    it('cizí stopa a poloha se ořežou na platné a omezené hodnoty', () => {
+        const flood = { s: Array.from({ length: 500 }, () => Array.from({ length: 9000 }, (_, i) => [4885000 + i, 1445000, 1])), w: 9999 };
+        const clean = sanitizeSharedTrack(flood);
+        assert.ok(clean.segments.reduce((n, s) => n + s.length, 0) <= 4020);
+        assert.equal(clean.widthM, 3);
+        assert.deepEqual(sanitizeSharedTrack({ s: [[[1, 'x'], null, [9e9, 0]], 'nic'] }).segments, []);
+        assert.deepEqual(sanitizeSharedTrack(null).segments, []);
+        const p = sanitizePosition({ n: 'x'.repeat(99), lat: 48.8, lng: 14.4, a: -5, t: 9e15 });
+        assert.equal(p.name.length, 20);
+        assert.equal(p.acc, 0);
+        assert.equal(sanitizePosition({ lat: null, lng: null }).hasPos, false);
+        assert.equal(sanitizePosition({ lat: 'NaN', lng: 500 }).hasPos, false);
     });
 });

@@ -80,7 +80,8 @@ export function buildFieldPlan(polygon, spacing, angleDeg) {
     const height = Math.max(...ys) - minY;
     const width = Math.max(...xs) - Math.min(...xs);
     if (!(height > 0) || !(width > 0) || height > MAX_FIELD_M || width > MAX_FIELD_M) return null;
-    const count = Math.max(1, Math.round(height / spacing));
+    // Radši o řádek víc než neprojitý pruh u okraje; drobný zbytek se rozdělí.
+    const count = Math.max(1, Math.ceil(height / spacing - 0.1));
     if (count > MAX_ROWS) return null;
 
     // Zbytek se rozdělí na oba kraje, aby první i poslední řádek ležely stejně daleko od okraje.

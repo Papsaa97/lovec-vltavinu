@@ -57,6 +57,7 @@ let serverVersion = 0;
 let walksVersion = 0;
 let sentTrackAt = 0;
 let sentTrackKey = '';
+let sentPosition = false;
 /** @type {number | null} */
 let timer = null;
 /** @type {L.LayerGroup | null} */
@@ -286,6 +287,7 @@ async function sync() {
         config.endsAt = Date.parse(res?.konci) || config.endsAt;
         config.lastAt = Date.now();
         lastError = '';
+        sentPosition = Boolean(u);
         persist();
         await applyMembers(res?.clenove);
     } catch (err) {
@@ -315,6 +317,7 @@ function startLoop() {
     serverVersion = 0;
     sentTrackAt = 0;
     sentTrackKey = '';
+    sentPosition = false;
     if (timer !== null) window.clearInterval(timer);
     timer = window.setInterval(sync, SYNC_MS);
     callAction('map:init');
@@ -651,6 +654,8 @@ export function initGroup() {
         state.map?.setView([m.lat, m.lng], Math.max(state.map.getZoom(), 17));
     });
     on('gps:updated', () => {
+        // První zaměření se pošle hned, ať ostatní nečekají na další kolo.
+        if (active && !sentPosition && state.userMarker && config && Date.now() - config.lastAt > 3500) void sync();
         if (active && byId('group-modal')?.classList.contains('open')) render();
     });
     document.addEventListener('visibilitychange', () => {
