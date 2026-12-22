@@ -1023,17 +1023,56 @@ describe('v5 Prohledané pole a šifrovaná záloha (js/geo.js, js/vault.js)', (
         assert.equal(computeFieldCoverage(field, [{ points: jump, widthM: 10 }]), 0);
     });
 
-    it('podvržená záloha s obřím pásem, tisíci body ani tisíci vrcholy nezasekne výpočet', () => {
+    /** @param {number} n @param {(i: number) => [number, number]} xy metry od rohu @returns {[number, number][]} */
+    const shape = (n, xy) => Array.from({ length: n }, (_, i) => {
+        const [x, y] = xy(i);
+        return [49 + y * m, 14.5 + x * k];
+    });
+
+    it('počítání po řádcích dá stejný výsledek jako test každé buňky zvlášť', () => {
+        // Hvězda: nekonvexní obrys s více průsečíky na řádek. Pás přes půlku pole.
+        const star = shape(14, (i) => {
+            const r = i % 2 ? 22 : 60;
+            return [60 + r * Math.cos((i * Math.PI) / 7), 60 + r * Math.sin((i * Math.PI) / 7)];
+        });
+        const walk = Array.from({ length: 7 }, (_, i) => ({ points: shape(41, (n) => [n * 3, i * 10]), widthM: 10 }));
+        const got = computeFieldCoverage(star, walk);
+        let inside = 0;
+        let hit = 0;
+        for (let y = 0.25; y < 120; y += 0.5) {
+            for (let x = 0.25; x < 120; x += 0.5) {
+                if (!pointInRing(49 + y * m, 14.5 + x * k, star)) continue;
+                inside++;
+                if (y <= 65) hit++;
+            }
+        }
+        assert.ok(Math.abs(got - hit / inside) < 0.01, `${got} vs ${hit / inside}`);
+    });
+
+    it('žádný tvar pole ani stopy z podvržené zálohy nezasekne výpočet', () => {
         const track = sanitizeTrack({ id: 1, name: 'x', swathWidthM: 1e9, points: row(50).map((p) => [...p, 1]) }, 1);
         assert.equal(track?.swathWidthM, 10);
-        const zigzag = /** @type {[number, number][]} */ (Array.from({ length: 400000 }, (_, i) => [49 + (i % 2 ? 90 : 10) * m, 14.5 + (i % 2 ? 90 : 10) * k]));
-        const circle = /** @type {[number, number][]} */ (Array.from({ length: 50000 }, (_, i) => [49 + 500 * m * Math.sin(i / 7957.7), 14.5 + 500 * k * Math.cos(i / 7957.7)]));
-        const t0 = performance.now();
-        computeFieldCoverage(field, [{ points: zigzag, widthM: 1e9 }]);
-        computeFieldCoverage(circle, [{ points: zigzag, widthM: 1e9 }]);
-        const ms = performance.now() - t0;
-        assert.ok(ms < 3000, `výpočet trval ${Math.round(ms)} ms`);
-        console.log(`# strop výpočtu: ${Math.round(ms)} ms`);
+        const rawThin = shape(200000, (i) => [i / 2, i % 2 ? 0.1 : 0]);
+        const poly = sanitizePolygon({ id: 1, name: 'x', points: rawThin }, 1);
+        assert.equal(poly?.points.length, 1000);
+
+        const zigzag = shape(400000, (i) => (i % 2 ? [90, 90] : [10, 10]));
+        const far = shape(3000000, (i) => [500000 + (i % 2), 0]);
+        const thinTall = shape(200000, (i) => [i % 2 ? 0.1 : 0, i / 2]);
+        const spiky = shape(100000, (i) => (i % 2 ? [i / 1000, 100] : [i / 1000, 0]));
+        const circle = shape(50000, (i) => [500 * Math.cos(i / 7957.7), 500 * Math.sin(i / 7957.7)]);
+        const huge = shape(4, (i) => /** @type {[number, number][]} */ ([[0, 0], [4e6, 0], [4e6, 3e6], [0, 3e6]])[i]);
+        for (const [name, f, walk] of /** @type {[string, [number, number][], [number, number][]][]} */ ([
+            ['obří pás', field, zigzag], ['úzké ležaté', rawThin, zigzag], ['úzké stojaté', thinTall, zigzag],
+            ['hřeben', spiky, zigzag], ['kruh', circle, zigzag], ['půl Evropy', huge, zigzag], ['vzdálená stopa', field, far]
+        ])) {
+            const t0 = performance.now();
+            const value = computeFieldCoverage(f, [{ points: walk, widthM: 1e9 }]);
+            const ms = performance.now() - t0;
+            assert.ok(value >= 0 && value <= 1, `${name}: ${value}`);
+            assert.ok(ms < 2000, `${name}: ${Math.round(ms)} ms`);
+            console.log(`# ${name}: ${Math.round(ms)} ms`);
+        }
     });
 
     it('záložní kód snese ruční opis a odmítne překlep v délce', () => {

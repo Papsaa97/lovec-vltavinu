@@ -2,7 +2,7 @@
 // Bezpečná sanitizace, validace, zpětně kompatibilní import záloh a export JSON / GPX (nálezy + trasy)
 
 import { SITE_TYPES } from './data.js';
-import { MAX_SWATH_M, computeTrackDistance, isValidCoord } from './geo.js';
+import { MAX_SWATH_M, computeTrackDistance, isValidCoord, limitVertices } from './geo.js';
 
 const SAFE_DATA_IMAGE_RE = /^data:image\/(jpeg|jpg|png|webp);base64,([A-Za-z0-9+/=\s]+)$/i;
 
@@ -766,14 +766,15 @@ export function computePolygonAreaM2(points) {
 export function sanitizePolygon(raw, fallbackId = Date.now()) {
     if (!raw || typeof raw !== 'object' || Array.isArray(raw) || !Array.isArray(raw.points)) return null;
     /** @type {[number, number][]} */
-    const points = [];
+    const allPoints = [];
     for (const pt of raw.points) {
         const lat = Array.isArray(pt) ? Number(pt[0]) : Number(pt?.lat);
         const lng = Array.isArray(pt) ? Number(pt[1]) : Number(pt?.lng);
         if (!isValidCoord(lat, lng)) continue;
-        points.push([Number(lat.toFixed(6)), Number(lng.toFixed(6))]);
+        allPoints.push([Number(lat.toFixed(6)), Number(lng.toFixed(6))]);
     }
-    if (points.length < 3) return null;
+    if (allPoints.length < 3) return null;
+    const points = limitVertices(allPoints);
 
     const rawId = Number(raw.id);
     const id = Number.isFinite(rawId) && rawId > 0 ? Math.trunc(rawId) : fallbackId;

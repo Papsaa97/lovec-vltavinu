@@ -73,7 +73,7 @@ Poté otevřete <http://localhost:8000>.
 ```bash
 npm ci                       # instalace Tailwind CLI, TypeScriptu a dev závislostí
 npm run build:css            # kompilace assets/styles.css z assets/tailwind.input.css
-npm run check                # node --check modulů + tsc kontrola (app i sw.js) + 36 unit testů
+npm run check                # node --check modulů + tsc kontrola (app i sw.js) + 37 unit testů
 npm run prepare:native       # příprava statického balíčku www/ pro Capacitor (Android / iOS)
 python3 tests/e2e.spec.py    # základní Playwright E2E smoke test
 PYTHONDONTWRITEBYTECODE=1 python3 tests/e2e_comprehensive/run_suite.py --tier all --workers 4
