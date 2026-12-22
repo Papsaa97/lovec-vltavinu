@@ -6,6 +6,8 @@ Aplikace funguje přímo jako statický web na HTTPS / GitHub Pages (100 % offli
 
 ---
 
+**Kde běží:** [lovec-vltavinu-ten.vercel.app](https://lovec-vltavinu-ten.vercel.app/) a [papsaa97.github.io/lovec-vltavinu](https://papsaa97.github.io/lovec-vltavinu/). Každá adresa má v prohlížeči vlastní data, přenáší je záložní kód.
+
 ## Novinky v5
 
 - **Zaměřovací kříž** je vidět vždy, když mapa nestojí na vaší poloze. Po vypnutí GPS se vrátí (dřív zmizel nadobro). Klepnutím na jeho popisek se otevře **Bod pod křížem**: souřadnice, vzdálenost, nejbližší lokalita, ochrana AOPK, přidání nálezu, uložení místa, navigace.
