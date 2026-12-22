@@ -17,7 +17,7 @@ const KEEP_LATEST = 10;
 const KEEP_DAYS = 30;
 
 /**
- * @typedef {{ id: string, name: string, createdTime: string, size?: string, appProperties?: Record<string, string> }} DriveFile
+ * @typedef {{ id: string, name: string, createdTime: string, size?: string, ownedByMe?: boolean, shared?: boolean, appProperties?: Record<string, string> }} DriveFile
  */
 
 /** @type {{ pecet: string, email: string }} */
@@ -185,6 +185,8 @@ async function drive(url, init = {}, retried = false) {
 }
 
 /**
+ * Jen soubory, které patří přihlášenému člověku. Značku appky může mít i složka, kterou mu nasdílel někdo cizí –
+ * záloha uložená do ní by byla pro cizího čitelná.
  * @param {string} q
  * @returns {Promise<DriveFile[]>}
  */
@@ -194,29 +196,31 @@ async function findFiles(q) {
     let pageToken = '';
     do {
         const res = await (await drive(`${API}/drive/v3/files?${new URLSearchParams({
-            q,
-            fields: 'nextPageToken,files(id,name,createdTime,size,appProperties)',
+            q: `${q} and 'me' in owners and trashed = false`,
+            fields: 'nextPageToken,files(id,name,createdTime,size,ownedByMe,shared,appProperties)',
             orderBy: 'createdTime desc',
             pageSize: '1000',
             spaces: 'drive',
             ...(pageToken ? { pageToken } : {})
         })}`)).json();
-        out.push(...(res.files || []));
+        out.push(...(res.files || []).filter((/** @type {DriveFile} */ f) => f.ownedByMe === true));
         pageToken = res.nextPageToken || '';
     } while (pageToken);
     return out;
 }
 
-/** @returns {Promise<string | null>} */
-async function findFolder() {
-    const found = await findFiles(`mimeType = '${FOLDER_TYPE}' and appProperties has { key='lovec' and value='slozka' } and trashed = false`);
-    // Kdyby dva telefony založily složku naráz, platí pro oba ta starší.
-    return found.at(-1)?.id || null;
-}
+/** @returns {Promise<DriveFile[]>} vlastní složky se zálohou, od nejnovější */
+const findFolders = () => findFiles(`mimeType = '${FOLDER_TYPE}' and appProperties has { key='lovec' and value='slozka' }`);
+
+/**
+ * Kam ukládat: jen do složky, kterou nevidí nikdo další. Kdyby dva telefony založily složku naráz, platí pro oba ta starší.
+ * @param {DriveFile[]} folders
+ */
+const privateFolder = (folders) => folders.filter((f) => f.shared === false).at(-1)?.id || '';
 
 /** @returns {Promise<string>} */
 async function ensureFolder() {
-    const existing = await findFolder();
+    const existing = privateFolder(await findFolders());
     if (existing) return existing;
     const res = await drive(`${API}/drive/v3/files?fields=id`, {
         method: 'POST',
@@ -285,8 +289,12 @@ export function googleStore() {
         id: `google:${account.email}`,
         photoName: async (key, size) => (await sha256Hex(`${key}:${size}`)).slice(0, 32),
         list: async () => {
-            folder = await findFolder() || '';
-            const files = folder ? await findFiles(`'${folder}' in parents and trashed = false`) : [];
+            const folders = await findFolders();
+            folder = privateFolder(folders);
+            /** @type {DriveFile[]} */
+            const files = [];
+            for (const f of folders) files.push(...await findFiles(`'${f.id}' in parents`));
+            files.sort((a, b) => Date.parse(b.createdTime) - Date.parse(a.createdTime));
             photoIds = new Map(files.filter((f) => f.appProperties?.lovec === 'foto').map((f) => [String(f.appProperties?.jmeno), f.id]));
             return {
                 photos: new Set(photoIds.keys()),
@@ -318,7 +326,7 @@ export function googleStore() {
             }, new Blob([JSON.stringify(snap)], { type: 'application/json' }));
             // Úklid starých verzí nesmí shodit zálohu, která se už povedla.
             try {
-                const files = await findFiles(`'${folder}' in parents and trashed = false and appProperties has { key='lovec' and value='snimek' }`);
+                const files = await findFiles(`'${folder}' in parents and appProperties has { key='lovec' and value='snimek' }`);
                 for (const old of expiredSnapshots(files)) await drive(`${API}/drive/v3/files/${encodeURIComponent(old.id)}`, { method: 'DELETE' });
             } catch {
                 // Příště.
@@ -336,8 +344,7 @@ export function googleStore() {
             }
         },
         removeAll: async () => {
-            const id = await findFolder();
-            if (id) await drive(`${API}/drive/v3/files/${encodeURIComponent(id)}`, { method: 'DELETE' });
+            for (const f of await findFolders()) await drive(`${API}/drive/v3/files/${encodeURIComponent(f.id)}`, { method: 'DELETE' });
             folder = '';
             photoIds.clear();
         }

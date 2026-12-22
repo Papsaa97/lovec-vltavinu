@@ -3,6 +3,9 @@
 Záloha jde z telefonu přímo na Disk přihlášeného člověka, do složky „Lovec Vltavínů – záloha“. Oprávnění `drive.file` dovolí
 appce jen soubory, které sama vytvořila. Zachová se posledních 10 verzí a jedna za každý z posledních 30 dnů se zálohou.
 
+Ukládá se jen do složky, kterou člověk vlastní a s nikým ji nesdílí. Nasdílenou složku appka přeskočí a založí si novou
+soukromou, aby zálohu nemohl číst někdo cizí.
+
 | Část | Kde |
 | --- | --- |
 | Telefon | `js/google.js` (přihlášení, Disk), `js/autobackup.js` (kdy zálohovat, obnova) |

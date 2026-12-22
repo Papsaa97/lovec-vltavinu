@@ -31,6 +31,7 @@ class FakeGoogle:
         self.enabled = True
         self.deny = False
         self.tokens = 0
+        self.honour_owner_query = True
 
     def install(self, session: TestSession) -> None:
         ctx = session.context
@@ -110,6 +111,8 @@ class FakeGoogle:
             route.fulfill(status=200, headers=CORS, body=self.files[fid]["content"])
         else:
             found = list(reversed(self.files.values()))
+            if self.honour_owner_query and "'me' in owners" in q["q"]:
+                found = [f for f in found if f["ownedByMe"]]
             for kind in re.findall(r"value='(\w+)'", q["q"]):
                 found = [f for f in found if f["appProperties"]["lovec"] == kind]
             if parent := re.search(r"'([^']+)' in parents", q["q"]):
@@ -118,7 +121,7 @@ class FakeGoogle:
 
     def save(self, meta: dict, content: bytes, reply) -> None:
         fid = f"soubor{len(self.files)}"
-        self.files[fid] = {**meta, "id": fid, "createdTime": f"2026-12-22T10:00:{len(self.files):02d}Z", "size": str(len(content)), "content": content}
+        self.files[fid] = {"ownedByMe": True, "shared": False, **meta, "id": fid, "createdTime": f"2026-12-22T10:00:{len(self.files):02d}Z", "size": str(len(content)), "content": content}
         reply({"id": fid})
 
     def kind(self, name: str) -> list[dict]:
@@ -210,6 +213,38 @@ def test_t1_google_waits_for_restore_answer_and_deletes(session: TestSession) ->
     page.get_by_role("button", name="Smazat z Disku").last.click()
     expect(page.locator("#auto-backup-title")).to_have_text("Automatická záloha je vypnutá")
     assert google.files == {}
+
+
+@test_case(
+    area=AREA, tier=1, items=(31,),
+    description="Záloha nikdy nejde do složky nasdílené od cizího ani do vlastní složky, kterou vidí někdo další.",
+)
+def test_t1_google_never_backs_up_into_shared_folder(session: TestSession) -> None:
+    google = FakeGoogle()
+    google.install(session)
+    ignore = lambda _r: None  # noqa: E731
+    google.save({"name": "cizi", "ownedByMe": False, "shared": True, "appProperties": {"lovec": "slozka"}}, b"", ignore)
+    google.save({"name": "cizi zaloha", "ownedByMe": False, "shared": True, "parents": ["soubor0"], "appProperties": {"lovec": "snimek", "nalezy": "9"}}, b"{}", ignore)
+    google.save({"name": "moje nasdilena", "shared": True, "appProperties": {"lovec": "slozka"}}, b"", ignore)
+    # I kdyby Disk podmínku na vlastníka v dotazu přešel, appka si ho ověří sama.
+    google.honour_owner_query = False
+    page = _open(session)
+    page.locator("#startup-modal [data-action='close-modals']").click()
+    _add_find(page, "Tajný kus")
+    locators.nav_button(page, "Domů").click()
+    page.locator("#home-backup-status").click()
+    page.locator("#btn-backup-google").click()
+    page.wait_for_function("(document.querySelector('#home-backup-title')?.textContent || '').startsWith('Zálohováno')")
+    own = [f for f in google.kind("slozka") if f["ownedByMe"] and not f["shared"]]
+    assert len(own) == 1, "Má vzniknout nová soukromá složka"
+    mine = [f for f in google.kind("snimek") + google.kind("foto") if f["ownedByMe"]]
+    assert len(mine) == 2 and all(f["parents"] == [own[0]["id"]] for f in mine)
+
+    page.locator("#home-backup-status").click()
+    page.locator("#btn-backup-delete").click()
+    page.get_by_role("button", name="Smazat z Disku").last.click()
+    expect(page.locator("#auto-backup-title")).to_have_text("Automatická záloha je vypnutá")
+    assert set(google.files) == {"soubor0", "soubor1"}, "Cizí složky se mazání netýká"
 
 
 @test_case(
