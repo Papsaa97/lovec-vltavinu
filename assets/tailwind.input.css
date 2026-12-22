@@ -1147,9 +1147,12 @@ body:has(#page-map.active) .toast.show {
     transform: translateY(0);
 }
 
-body:has(.custom-modal.open) .toast {
+body:has(.custom-modal.open) #toast.toast {
     top: calc(12px + env(safe-area-inset-top, 0px));
     bottom: auto;
+    left: 50%;
+    max-width: min(92%, 420px);
+    transform: translateX(-50%);
 }
 
 .unsaved-badge {

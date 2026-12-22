@@ -163,6 +163,10 @@ def test_t1_v5_point_sheet_parking_and_button_size(session: TestSession) -> None
     sheet = page.locator("#point-modal.open")
     expect(sheet).to_be_visible()
     expect(sheet.locator("#point-coords")).to_contain_text("49.0")
+    # Hláška nad otevřeným oknem zůstane malá nahoře a nezakryje jeho ovládání.
+    page.evaluate("import('./js/state.js').then((m) => m.toast('Zkušební hláška'))")
+    toast_box = page.locator("#toast.show").bounding_box()
+    assert toast_box is not None and toast_box["y"] < 40 and toast_box["height"] < 80, toast_box
     sheet.get_by_role("button", name="Tady je auto").click()
     pill = page.locator("#parking-pill")
     expect(pill).to_be_visible()
