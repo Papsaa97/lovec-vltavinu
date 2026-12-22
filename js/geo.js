@@ -214,6 +214,11 @@ export function pointInPolygon(lat, lng, geometry, isGeoJsonLngLat = true) {
     return false;
 }
 
+/** Nejširší pás, který dává při hledání očima smysl; chrání i před nesmyslem z cizí zálohy. */
+export const MAX_SWATH_M = 10;
+/** Strop práce na jeden výpočet, aby ani obří import nezasekl prohlížeč. */
+const MAX_COVERAGE_STEPS = 30_000_000;
+
 /**
  * Jaká část pole je prošlá: pole se rozdělí na mřížku a počítají se buňky,
  * jejichž střed leží v pásu kolem některé stopy.
@@ -239,13 +244,16 @@ export function computeFieldCoverage(polygon, walks) {
     const w = maxX - minX;
     const h = maxY - minY;
     if (!(w > 0) || !(h > 0)) return 0;
-    const cell = Math.max(0.5, Math.sqrt((w * h) / 60000));
+    // Test „leží buňka v poli“ stojí tím víc, čím víc má pole vrcholů.
+    const maxCells = Math.min(60000, Math.max(400, MAX_COVERAGE_STEPS / ring.length));
+    const cell = Math.max(0.5, Math.sqrt((w * h) / maxCells));
     const cols = Math.ceil(w / cell);
     const rows = Math.ceil(h / cell);
     const walked = new Uint8Array(cols * rows);
+    let steps = 0;
 
-    for (const { points, widthM } of walks) {
-        const half = widthM / 2;
+    scan: for (const { points, widthM } of walks) {
+        const half = Math.min(MAX_SWATH_M, Math.max(0, Number(widthM) || 0)) / 2;
         for (let i = 1; i < points.length; i++) {
             const [ax, ay] = toXY(points[i - 1]);
             const [bx, by] = toXY(points[i]);
@@ -258,6 +266,8 @@ export function computeFieldCoverage(polygon, walks) {
             const c1 = Math.min(cols - 1, Math.floor((Math.max(ax, bx) + half - minX) / cell));
             const r0 = Math.max(0, Math.floor((Math.min(ay, by) - half - minY) / cell));
             const r1 = Math.min(rows - 1, Math.floor((Math.max(ay, by) + half - minY) / cell));
+            steps += 1 + Math.max(0, r1 - r0 + 1) * Math.max(0, c1 - c0 + 1);
+            if (steps > MAX_COVERAGE_STEPS) break scan;
             for (let r = r0; r <= r1; r++) {
                 const py = minY + (r + 0.5) * cell;
                 for (let c = c0; c <= c1; c++) {

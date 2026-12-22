@@ -1023,6 +1023,19 @@ describe('v5 Prohledané pole a šifrovaná záloha (js/geo.js, js/vault.js)', (
         assert.equal(computeFieldCoverage(field, [{ points: jump, widthM: 10 }]), 0);
     });
 
+    it('podvržená záloha s obřím pásem, tisíci body ani tisíci vrcholy nezasekne výpočet', () => {
+        const track = sanitizeTrack({ id: 1, name: 'x', swathWidthM: 1e9, points: row(50).map((p) => [...p, 1]) }, 1);
+        assert.equal(track?.swathWidthM, 10);
+        const zigzag = /** @type {[number, number][]} */ (Array.from({ length: 400000 }, (_, i) => [49 + (i % 2 ? 90 : 10) * m, 14.5 + (i % 2 ? 90 : 10) * k]));
+        const circle = /** @type {[number, number][]} */ (Array.from({ length: 50000 }, (_, i) => [49 + 500 * m * Math.sin(i / 7957.7), 14.5 + 500 * k * Math.cos(i / 7957.7)]));
+        const t0 = performance.now();
+        computeFieldCoverage(field, [{ points: zigzag, widthM: 1e9 }]);
+        computeFieldCoverage(circle, [{ points: zigzag, widthM: 1e9 }]);
+        const ms = performance.now() - t0;
+        assert.ok(ms < 3000, `výpočet trval ${Math.round(ms)} ms`);
+        console.log(`# strop výpočtu: ${Math.round(ms)} ms`);
+    });
+
     it('záložní kód snese ruční opis a odmítne překlep v délce', () => {
         const code = generateBackupCode();
         assert.match(code, /^[0-9A-HJKMNP-TV-Z]{25}$/);

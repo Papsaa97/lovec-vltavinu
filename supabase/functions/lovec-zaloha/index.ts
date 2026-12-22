@@ -98,7 +98,7 @@ async function assertQuota(tx: any, vaultId: string, incoming: number): Promise<
 }
 
 async function putObject(path: string, bytes: Uint8Array): Promise<void> {
-    const { error } = await storage.upload(path, bytes, { contentType: 'application/octet-stream', upsert: true });
+    const { error } = await storage.upload(path, bytes, { contentType: 'application/octet-stream', upsert: false });
     if (error) throw new Error(`storage upload: ${error.message}`);
 }
 
@@ -120,6 +120,7 @@ async function createVault(vaultId: string, req: Request): Promise<Response> {
     // Bez tajné soli by se z otisku dala IPv4 adresa snadno uhodnout.
     const ipHash = (await sha256Hex(`lovec-ip:${Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')}:${ip}`)).slice(0, 32);
     await db(async (tx) => {
+        await tx`select pg_advisory_xact_lock(hashtext(${`lovec.ip.${ipHash}`}))`;
         const exists = await tx`select 1 from lovec.vaults where id = ${vaultId}`;
         if (exists.length) return;
         const [{ n }] = await tx`
@@ -137,31 +138,62 @@ async function getStatus(vaultId: string): Promise<Response> {
         if (!v.length) return { existuje: false, snimky: [], fotky: [] };
         const snaps = await tx`
             select id, created_at, bytes, meta from lovec.snapshots
-            where vault_id = ${vaultId} order by created_at desc`;
-        const photos = await tx`select name from lovec.photos where vault_id = ${vaultId}`;
+            where vault_id = ${vaultId} and ready order by created_at desc`;
+        const photos = await tx`select name from lovec.photos where vault_id = ${vaultId} and ready`;
         return { existuje: true, snimky: snaps, fotky: photos.map((p: { name: string }) => p.name) };
     });
     return json(out);
 }
 
+/** Nedokončené nahrání starší než tohle je opuštěné a smí se uklidit. */
+const STALE_UPLOAD = '15 minutes';
+
+/**
+ * Pořadí je schválně: 1. rezervace velikosti pod zámkem, 2. nahrání pod jedinečným jménem, 3. potvrzení.
+ * Uložené bajty jsou tak započítané vždy, i když se nahrávání přeruší.
+ */
 async function putPhoto(vaultId: string, name: string, req: Request): Promise<Response> {
     await requireVault(vaultId);
     const bytes = await readBody(req, MAX_PHOTO);
-    const existing = await db((tx) => tx`select 1 from lovec.photos where vault_id = ${vaultId} and name = ${name}`);
-    // Jméno je odvozené z obsahu, takže nahraná fotka se už nikdy nepřepisuje.
-    if (existing.length) return json({ ok: true });
-    await db((tx) => assertQuota(tx, vaultId, bytes.length));
-    await putObject(`${vaultId}/foto/${name}`, bytes);
-    await db(async (tx) => {
+    const objectId = crypto.randomUUID();
+    const path = `${vaultId}/foto/${objectId}`;
+
+    const reservation: { done: boolean; abandoned: string[] } = await db(async (tx) => {
         await assertQuota(tx, vaultId, bytes.length);
+        const [row] = await tx`
+            select ready, object_id, created_at < now() - ${STALE_UPLOAD}::interval as stale
+            from lovec.photos where vault_id = ${vaultId} and name = ${name}`;
+        if (row?.ready) return { done: true, abandoned: [] };
+        if (row && !row.stale) throw new HttpError(409, 'Tahle fotka se právě nahrává.');
+        if (row) await tx`delete from lovec.photos where vault_id = ${vaultId} and name = ${name}`;
         await tx`
-            insert into lovec.photos (vault_id, name, bytes) values (${vaultId}, ${name}, ${bytes.length})
-            on conflict (vault_id, name) do nothing`;
-    }).catch(async (err) => {
-        await removeObjects([`${vaultId}/foto/${name}`]);
-        throw err;
+            insert into lovec.photos (vault_id, name, bytes, object_id)
+            values (${vaultId}, ${name}, ${bytes.length}, ${objectId})`;
+        return { done: false, abandoned: row ? [`${vaultId}/foto/${row.object_id}`] : [] };
     });
+    if (reservation.done) return json({ ok: true });
+    if (reservation.abandoned.length) await removeObjects(reservation.abandoned);
+
+    try {
+        await putObject(path, bytes);
+        const confirmed = await db((tx) => tx`
+            update lovec.photos set ready = true
+            where vault_id = ${vaultId} and name = ${name} and object_id = ${objectId} returning 1`);
+        if (!confirmed.length) throw new HttpError(409, 'Nahrání fotky bylo zrušeno.');
+    } catch (err) {
+        await removeObjects([path]);
+        await db((tx) => tx`
+            delete from lovec.photos where vault_id = ${vaultId} and name = ${name} and object_id = ${objectId}`);
+        throw err;
+    }
     return json({ ok: true });
+}
+
+async function getPhoto(vaultId: string, name: string): Promise<Response> {
+    const [row] = await db((tx) => tx`
+        select object_id from lovec.photos where vault_id = ${vaultId} and name = ${name} and ready`);
+    if (!row) throw new HttpError(404, 'Soubor v záloze chybí.');
+    return binary(await getObject(`${vaultId}/foto/${row.object_id}`));
 }
 
 /** Tělo snímku: 4 bajty délky hlavičky (LE) + JSON { meta, fotky } + šifrovaná data. */
@@ -183,27 +215,29 @@ async function postSnapshot(vaultId: string, req: Request): Promise<Response> {
         throw new HttpError(400, 'Neplatná hlavička snímku.');
     }
     const data = body.slice(4 + headLen);
-    await db((tx) => assertQuota(tx, vaultId, data.length));
-
-    const known = await db((tx) => tx`select name from lovec.photos where vault_id = ${vaultId}`);
+    const known = await db((tx) => tx`select name from lovec.photos where vault_id = ${vaultId} and ready`);
     const knownSet = new Set(known.map((p: { name: string }) => p.name));
     const missing = names.filter((n) => !knownSet.has(n as string));
     if (missing.length) throw new HttpError(409, 'V záloze chybí některé fotky.', { chybi: missing });
 
     const id = crypto.randomUUID();
-    await putObject(`${vaultId}/snimek/${id}`, data);
-
-    const stale: string[] = await db(async (tx) => {
+    const path = `${vaultId}/snimek/${id}`;
+    await db(async (tx) => {
         await assertQuota(tx, vaultId, data.length);
         await tx`
             insert into lovec.snapshots (id, vault_id, bytes, meta, photo_names)
             values (${id}, ${vaultId}, ${data.length}, ${meta}, ${names as string[]})`;
+    });
+
+    const commit = (): Promise<string[]> => db(async (tx) => {
+        const confirmed = await tx`update lovec.snapshots set ready = true where id = ${id} returning 1`;
+        if (!confirmed.length) throw new HttpError(404, 'Záloha byla mezitím smazána.');
         await tx`update lovec.vaults set last_backup_at = now() where id = ${vaultId}`;
         // Nechává posledních 8 snímků a k tomu poslední snímek z každého z posledních 30 dnů se zálohou.
         const oldSnaps = await tx`
             with d as (
                 select id, created_at, (created_at at time zone 'Europe/Prague')::date as den
-                from lovec.snapshots where vault_id = ${vaultId}
+                from lovec.snapshots where vault_id = ${vaultId} and ready
             ), r as (
                 select id,
                     row_number() over (order by created_at desc) as poradi,
@@ -214,22 +248,33 @@ async function postSnapshot(vaultId: string, req: Request): Promise<Response> {
             delete from lovec.snapshots s using r
             where s.id = r.id and r.poradi > ${KEEP_LATEST} and not (r.v_dni = 1 and r.den_poradi <= ${KEEP_DAYS})
             returning s.id`;
+        const abandoned = await tx`
+            delete from lovec.snapshots
+            where vault_id = ${vaultId} and not ready and created_at < now() - ${STALE_UPLOAD}::interval
+            returning id`;
         const oldPhotos = await tx`
             delete from lovec.photos p
             where p.vault_id = ${vaultId} and p.created_at < now() - interval '1 day'
               and not exists (
                   select 1 from lovec.snapshots s where s.vault_id = p.vault_id and p.name = any (s.photo_names)
               )
-            returning p.name`;
+            returning p.object_id`;
         return [
-            ...oldSnaps.map((s: { id: string }) => `${vaultId}/snimek/${s.id}`),
-            ...oldPhotos.map((p: { name: string }) => `${vaultId}/foto/${p.name}`)
+            ...[...oldSnaps, ...abandoned].map((s: { id: string }) => `${vaultId}/snimek/${s.id}`),
+            ...oldPhotos.map((p: { object_id: string }) => `${vaultId}/foto/${p.object_id}`)
         ];
-    }).catch(async (err) => {
-        // Zápis neprošel (třeba někdo zálohu mezitím smazal): nahraný soubor nesmí zůstat viset.
-        await removeObjects([`${vaultId}/snimek/${id}`]);
-        throw err;
     });
+
+    let stale: string[];
+    try {
+        await putObject(path, data);
+        stale = await commit();
+    } catch (err) {
+        // Zápis neprošel (třeba někdo zálohu mezitím smazal): nahraný soubor nesmí zůstat viset.
+        await removeObjects([path]);
+        await db((tx) => tx`delete from lovec.snapshots where id = ${id}`);
+        throw err;
+    }
     if (stale.length) await removeObjects(stale);
     return json({ ok: true, id });
 }
@@ -262,7 +307,7 @@ Deno.serve(async (req: Request) => {
         if (req.method === 'POST' && path === '/zalozit') return await createVault(vaultId, req);
         if (req.method === 'POST' && path === '/snimek') return await postSnapshot(vaultId, req);
         if (req.method === 'PUT' && photo) return await putPhoto(vaultId, photo, req);
-        if (req.method === 'GET' && photo) return binary(await getObject(`${vaultId}/foto/${photo}`));
+        if (req.method === 'GET' && photo) return await getPhoto(vaultId, photo);
         if (req.method === 'GET' && snap) return binary(await getObject(`${vaultId}/snimek/${snap}`));
         if (req.method === 'DELETE' && path === '') return await deleteVault(vaultId);
         throw new HttpError(404, 'Neznámý požadavek.');

@@ -2,7 +2,7 @@
 // Bezpečná sanitizace, validace, zpětně kompatibilní import záloh a export JSON / GPX (nálezy + trasy)
 
 import { SITE_TYPES } from './data.js';
-import { computeTrackDistance, isValidCoord } from './geo.js';
+import { MAX_SWATH_M, computeTrackDistance, isValidCoord } from './geo.js';
 
 const SAFE_DATA_IMAGE_RE = /^data:image\/(jpeg|jpg|png|webp);base64,([A-Za-z0-9+/=\s]+)$/i;
 
@@ -264,7 +264,7 @@ export function sanitizeTrack(raw, fallbackId) {
         points
     };
     if (raw.source === 'gps' || raw.source === 'gpx_import') track.source = raw.source;
-    if (Number.isFinite(Number(raw.swathWidthM)) && Number(raw.swathWidthM) >= 0) track.swathWidthM = Number(raw.swathWidthM);
+    if (Number.isFinite(Number(raw.swathWidthM)) && Number(raw.swathWidthM) >= 0) track.swathWidthM = Math.min(MAX_SWATH_M, Number(raw.swathWidthM));
     return track;
 }
 

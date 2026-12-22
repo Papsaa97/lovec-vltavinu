@@ -52,27 +52,58 @@ const DEFAULT_SWATH_M = 3;
 const coverageCache = new Map();
 
 /**
- * Kolik procent pole už mám prošlé (ze všech uložených výprav i té, která právě běží).
+ * Otisk všeho, na čem výsledek závisí.
  * @param {FieldPolygon} poly
- * @returns {number} 0–100
+ * @returns {string}
  */
-export function getPolygonCoveragePct(poly) {
-    const live = state.activeTrack && state.activeTrack.points.length > 1 ? state.activeTrack : null;
-    const key = [
+function coverageKey(poly) {
+    const live = state.activeTrack;
+    return [
         poly.updatedAt,
         state.mapPrefs.swathWidthM,
         state.tracks.map((t) => t.id).join(','),
         live ? `${live.id}:${live.points.length}` : ''
     ].join('|');
+}
+
+/**
+ * Kolik procent pole už mám prošlé (ze všech uložených výprav i té, která právě běží).
+ * @param {FieldPolygon} poly
+ * @returns {number} 0–100
+ */
+export function getPolygonCoveragePct(poly) {
+    const key = coverageKey(poly);
     const cached = coverageCache.get(poly.id);
     if (cached?.key === key) return cached.value;
 
+    const live = state.activeTrack && state.activeTrack.points.length > 1 ? state.activeTrack : null;
     const fallback = state.mapPrefs.swathWidthM || DEFAULT_SWATH_M;
     const walks = state.tracks.map((t) => ({ points: t.points, widthM: t.swathWidthM || fallback }));
     if (live) walks.push({ points: live.points, widthM: fallback });
     const value = Math.round(computeFieldCoverage(poly.points, walks) * 100);
     coverageCache.set(poly.id, { key, value });
     return value;
+}
+
+let coverageJob = 0;
+
+/**
+ * Dopočítá prohledanost pro seznam polí po jednom a mezi nimi pustí prohlížeč ke slovu.
+ * Nové volání předchozí rozpracovaný výpočet zruší.
+ * @param {FieldPolygon[]} polys
+ * @param {(poly: FieldPolygon, pct: number) => boolean} onResult false = dál nepočítat
+ * @returns {void}
+ */
+export function computeCoverageInBackground(polys, onResult) {
+    const job = ++coverageJob;
+    const queue = polys.slice();
+    const step = () => {
+        if (job !== coverageJob) return;
+        const poly = queue.shift();
+        if (!poly || !onResult(poly, getPolygonCoveragePct(poly))) return;
+        window.setTimeout(step, 0);
+    };
+    window.setTimeout(step, 0);
 }
 
 /**

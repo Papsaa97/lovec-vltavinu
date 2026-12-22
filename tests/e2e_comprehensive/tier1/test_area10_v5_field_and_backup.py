@@ -220,7 +220,9 @@ def test_t1_v5_field_coverage_in_list(session: TestSession) -> None:
     )
     locators.nav_button(page, "Databáze").click()
     page.locator("#sites-tab-private").click()
-    text = page.locator("#polygons-list-section .coverage-row").inner_text()
+    row = page.locator("#polygons-list-section .coverage-row")
+    expect(row).to_contain_text("Prohledáno")
+    text = row.inner_text()
     pct = int(re.search(r"(\d+) %", text).group(1))
     assert 47 <= pct <= 53, f"Prošlá je polovina pole, ukazuje {pct} %"
     session.assert_clean()
