@@ -1,7 +1,7 @@
 // @ts-check
 // Automatická šifrovaná záloha: hlídá změny, sama je odesílá na server a umí je obnovit na jiném telefonu.
 
-import { BACKUP_ENDPOINT, STORAGE_AUTO_BACKUP } from './data.js';
+import { BACKUP_ENDPOINT, STORAGE_AUTO_BACKUP, STORAGE_SITES } from './data.js';
 import { openModal, showConfirm } from './dialogs.js';
 import { esc } from './io.js';
 import {
@@ -161,7 +161,9 @@ function hasUserData() {
         || state.tracks.length > 0
         || state.polygons.length > 0
         || state.privateSites.length > 0
-        || Object.keys(state.siteMeta || {}).length > 0;
+        || Object.keys(state.siteMeta || {}).length > 0
+        // Uložené veřejné lokality existují jen tehdy, když je někdo upravil.
+        || localStorage.getItem(STORAGE_SITES) !== null;
 }
 
 /**

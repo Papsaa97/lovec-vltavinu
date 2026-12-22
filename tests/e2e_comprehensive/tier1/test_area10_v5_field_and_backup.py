@@ -242,6 +242,8 @@ def test_t1_v5_auto_backup_and_restore_on_second_phone(session: TestSession) -> 
     page.keyboard.press("Escape")
     page.wait_for_timeout(300)
     assert not server.snapshots, "Prázdná aplikace nesmí nic zálohovat"
+    result = page.evaluate("import('./js/autobackup.js').then((m) => m.runAutoBackup())")
+    assert result is True and not server.snapshots, "Ani ruční běh nesmí odeslat prázdnou zálohu"
 
     photo = sample_data.make_upload_file("kamen.jpg", base64.b64decode(sample_data.EMERALD_JPG_B64), "image/jpeg")
     _add_find(page, "Tajný ježek", photo)
@@ -295,3 +297,23 @@ def test_t1_v5_auto_backup_and_restore_on_second_phone(session: TestSession) -> 
             }"""
         )
         assert size > 100, "Fotka se z zálohy nevrátila"
+
+
+@test_case(
+    area=AREA, tier=1, items=(31,),
+    description="Záloha odejde i tomu, kdo jen upravil výchozí lokalitu a nemá žádný nález.",
+)
+def test_t1_v5_auto_backup_covers_edited_default_sites(session: TestSession) -> None:
+    server = FakeBackupServer()
+    page = session.open_app()
+    server.install(page)
+    page.locator("#home-backup-status").click()
+    page.locator("#btn-backup-enable").click()
+    page.keyboard.press("Escape")
+    locators.nav_button(page, "Databáze").click()
+    page.locator("#sites-list-container [data-site-index]").first.click()
+    page.locator("#btn-edit-site").click()
+    page.locator("#site-name").fill("Upravená lokalita")
+    page.locator("#btn-save-site").click()
+    _wait_backup(page, server, 1)
+    session.assert_clean()

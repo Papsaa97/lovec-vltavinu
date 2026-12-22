@@ -83,13 +83,16 @@ async function requireVault(vaultId: string): Promise<void> {
     if (!rows.length) throw new HttpError(404, 'Záloha s tímto kódem neexistuje.');
 }
 
-async function assertQuota(vaultId: string, incoming: number): Promise<void> {
-    const [row] = await db((tx) => tx`
+/** Zámek drží do konce transakce, takže souběžné zápisy se do limitu počítají po jednom. */
+// deno-lint-ignore no-explicit-any
+async function assertQuota(tx: any, vaultId: string, incoming: number): Promise<void> {
+    await tx`select pg_advisory_xact_lock(hashtext('lovec.kvota'))`;
+    const [row] = await tx`
         select
             (select coalesce(sum(bytes), 0) from lovec.photos where vault_id = ${vaultId})
               + (select coalesce(sum(bytes), 0) from lovec.snapshots where vault_id = ${vaultId}) as mine,
             (select coalesce(sum(bytes), 0) from lovec.photos)
-              + (select coalesce(sum(bytes), 0) from lovec.snapshots) as total`);
+              + (select coalesce(sum(bytes), 0) from lovec.snapshots) as total`;
     if (Number(row.mine) + incoming > MAX_VAULT) throw new HttpError(507, 'Záloha překročila limit 500 MB.');
     if (Number(row.total) + incoming > MAX_TOTAL) throw new HttpError(507, 'Úložiště záloh je plné.');
 }
@@ -114,7 +117,8 @@ async function removeObjects(paths: string[]): Promise<void> {
 
 async function createVault(vaultId: string, req: Request): Promise<Response> {
     const ip = (req.headers.get('x-forwarded-for') || '').split(',')[0].trim() || 'neznama';
-    const ipHash = (await sha256Hex(`lovec-ip:${ip}`)).slice(0, 32);
+    // Bez tajné soli by se z otisku dala IPv4 adresa snadno uhodnout.
+    const ipHash = (await sha256Hex(`lovec-ip:${Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')}:${ip}`)).slice(0, 32);
     await db(async (tx) => {
         const exists = await tx`select 1 from lovec.vaults where id = ${vaultId}`;
         if (exists.length) return;
@@ -143,15 +147,20 @@ async function getStatus(vaultId: string): Promise<Response> {
 async function putPhoto(vaultId: string, name: string, req: Request): Promise<Response> {
     await requireVault(vaultId);
     const bytes = await readBody(req, MAX_PHOTO);
-    await assertQuota(vaultId, bytes.length);
+    const existing = await db((tx) => tx`select 1 from lovec.photos where vault_id = ${vaultId} and name = ${name}`);
+    // Jméno je odvozené z obsahu, takže nahraná fotka se už nikdy nepřepisuje.
+    if (existing.length) return json({ ok: true });
+    await db((tx) => assertQuota(tx, vaultId, bytes.length));
     await putObject(`${vaultId}/foto/${name}`, bytes);
-    await db((tx) => tx`
-        insert into lovec.photos (vault_id, name, bytes) values (${vaultId}, ${name}, ${bytes.length})
-        on conflict (vault_id, name) do update set bytes = excluded.bytes, created_at = now()`)
-        .catch(async (err) => {
-            await removeObjects([`${vaultId}/foto/${name}`]);
-            throw err;
-        });
+    await db(async (tx) => {
+        await assertQuota(tx, vaultId, bytes.length);
+        await tx`
+            insert into lovec.photos (vault_id, name, bytes) values (${vaultId}, ${name}, ${bytes.length})
+            on conflict (vault_id, name) do nothing`;
+    }).catch(async (err) => {
+        await removeObjects([`${vaultId}/foto/${name}`]);
+        throw err;
+    });
     return json({ ok: true });
 }
 
@@ -174,7 +183,7 @@ async function postSnapshot(vaultId: string, req: Request): Promise<Response> {
         throw new HttpError(400, 'Neplatná hlavička snímku.');
     }
     const data = body.slice(4 + headLen);
-    await assertQuota(vaultId, data.length);
+    await db((tx) => assertQuota(tx, vaultId, data.length));
 
     const known = await db((tx) => tx`select name from lovec.photos where vault_id = ${vaultId}`);
     const knownSet = new Set(known.map((p: { name: string }) => p.name));
@@ -185,6 +194,7 @@ async function postSnapshot(vaultId: string, req: Request): Promise<Response> {
     await putObject(`${vaultId}/snimek/${id}`, data);
 
     const stale: string[] = await db(async (tx) => {
+        await assertQuota(tx, vaultId, data.length);
         await tx`
             insert into lovec.snapshots (id, vault_id, bytes, meta, photo_names)
             values (${id}, ${vaultId}, ${data.length}, ${meta}, ${names as string[]})`;

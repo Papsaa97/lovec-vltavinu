@@ -77,7 +77,7 @@ npm run check                # node --check modulů + tsc kontrola (app i sw.js)
 npm run prepare:native       # příprava statického balíčku www/ pro Capacitor (Android / iOS)
 python3 tests/e2e.spec.py    # základní Playwright E2E smoke test
 PYTHONDONTWRITEBYTECODE=1 python3 tests/e2e_comprehensive/run_suite.py --tier all --workers 4
-                             # kompletní sada E2E testů napříč úrovněmi Tier 1–5 (149 testů)
+                             # kompletní sada E2E testů napříč úrovněmi Tier 1–5 (150 testů)
 ```
 
 ---
