@@ -27,5 +27,15 @@ Na iPhonu se odkaz otevře v Safari, které má jiná data než appka na ploše.
 | Úklid | `api/udrzba.js` jednou denně, navíc při každém založení výpravy |
 
 Poloha se posílá po 15 s, stopa nejvýš jednou za minutu, obojí jen při otevřené appce. Limity: 10 lidí na výpravu,
-300 výprav najednou, 10 nových výprav denně z jedné IP adresy, 64 kB na stopu (delší se prořídí),
-150 MB stop odeslaných na jednu výpravu; pak už server posílá jen polohy.
+300 výprav najednou, 10 nových výprav denně z jedné IP adresy, 64 kB na stopu (delší se prořídí).
+
+Přenos se počítá z celých odpovědí a platí, i když někdo odejde a vrátí se:
+
+| Kdo | Jen polohy od | Konec sdílení od |
+| --- | --- | --- |
+| jedna výprava | 120 MB | 200 MB |
+| jedna IP adresa za den | 200 MB | 300 MB |
+| všechny výpravy za měsíc | 1,2 GB | 1,6 GB |
+
+Kdo výpravu opustí, tomu se poloha i stopa smažou hned. Zůstane po něm jen prázdný záznam s časem, aby se odchodem nedalo
+obejít omezení rychlosti; zmizí s celou výpravou.
