@@ -26,9 +26,7 @@ def _open_site_modal(page: Page, site_name: str) -> Locator:
 
 
 def _draw_square_polygon_on_map(page: Page, name: str) -> None:
-    draw_btn = page.locator("#page-map").get_by_role(
-        "button", name=re.compile(r"Polygon|Nakreslit|Kreslit|Oblast", re.I)
-    ).first
+    draw_btn = locators.polygon_draw_button(page)
     expect(draw_btn).to_be_visible()
     draw_btn.click()
 

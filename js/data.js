@@ -33,6 +33,10 @@ export const STORAGE_TRACK_DRAFT = "vltavinActiveTrackDraft_v1";
 export const STORAGE_POLYGONS = "vltavinPolygons_v1";
 export const STORAGE_SITES_SCHEMA = "vltavinSites_schemaVer";
 export const STORAGE_LOCK_CONFIG = "vltavinLockConfig_v1";
+export const STORAGE_AUTO_BACKUP = "vltavinAutoBackup_v1";
+export const STORAGE_PARKING = "vltavinParking_v1";
+/** Server automatické zálohy (viz supabase/functions/lovec-zaloha). Přijímá jen data zašifrovaná v telefonu. */
+export const BACKUP_ENDPOINT = "https://fmqwugvrnaxedqnyxipc.supabase.co/functions/v1/lovec-zaloha";
 export const TILE_CACHE_NAME = "lovec-vltavinu-tiles-v1";
 
 /** @type {MapPrefs} */

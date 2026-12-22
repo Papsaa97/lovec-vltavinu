@@ -418,7 +418,11 @@ declare global {
         lastBackupAt: number | null;
     }
 
+    /** normal = původní, large = výchozí, xl = do rukavic */
+    type UiSize = 'normal' | 'large' | 'xl';
+
     interface AppSettings {
+        uiSize: UiSize;
         theme: ThemeMode;
         hapticsEnabled: boolean;
         privateMode: boolean;

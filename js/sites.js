@@ -29,7 +29,7 @@ import {
     sanitizeSite,
     sanitizeSiteMetaMap
 } from './io.js';
-import { formatPolygonArea } from './polygons.js';
+import { computeCoverageInBackground, formatPolygonArea } from './polygons.js';
 import { readJSON, safeSetItem } from './storage.js';
 import { fetchSiteWeather, formatWeatherCacheBadgeDate } from './weather.js';
 import {
@@ -1125,6 +1125,7 @@ function renderPolygonsListSection() {
                 <div class="min-w-0">
                     <div class="font-bold text-sm text-gray-800 dark:text-white truncate">${esc(poly.name)}</div>
                     <div class="text-xs text-gray-500 dark:text-gray-400 tabular-nums">${esc(poly.category || 'Pole')} · <strong>${formatPolygonArea(poly.areaM2)}</strong> · ${poly.points.length} bodů</div>
+                    <div class="coverage-row" data-coverage-id="${poly.id}"><span class="coverage-track"><span class="coverage-fill" style="width:0%"></span></span><span class="coverage-text tabular-nums">Počítám…</span></div>
                 </div>
                 <div class="flex items-center gap-1.5 shrink-0">
                     <button type="button" data-polygon-action="toggle-vis" data-id="${poly.id}" class="${visCls} w-8 h-8 rounded-lg flex items-center justify-center" aria-label="Zobrazit nebo skrýt polygon">${iconSvg(visIcon)}</button>
@@ -1133,6 +1134,15 @@ function renderPolygonsListSection() {
                 </div>
             </div>`;
         }).join('')}`;
+    computeCoverageInBackground(state.polygons, (poly, pct) => {
+        const row = sec.querySelector(`[data-coverage-id="${poly.id}"]`);
+        if (!row) return false;
+        const fill = row.querySelector('.coverage-fill');
+        const text = row.querySelector('.coverage-text');
+        if (fill instanceof HTMLElement) fill.style.width = `${pct}%`;
+        if (text) text.textContent = `Prohledáno ${pct} %`;
+        return true;
+    });
 }
 
 /**
@@ -1212,6 +1222,7 @@ export function initSites() {
     registerAction('sites:openDetails', openSiteDetails);
     registerAction('sites:reload', loadSites);
     registerAction('sites:renderList', renderSitesList);
+    registerAction('sites:openForm', openSiteForm);
     registerAction('sites:openRegionFilter', openRegionInDatabase);
     registerAction('sites:addPrivateBatch', addPrivateSitesBatch);
 

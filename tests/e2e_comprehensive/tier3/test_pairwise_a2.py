@@ -454,7 +454,7 @@ def test_t3_a2_a7_subpath_mount_enriched_sites_journal_polygon_and_offline_reloa
     expect(page.locator("#map.leaflet-container")).to_be_visible()
     page.wait_for_timeout(250)
 
-    page.locator("#page-map").get_by_role("button", name=re.compile(r"Polygon|Nakreslit|Kreslit|Oblast", re.I)).first.click()
+    locators.polygon_draw_button(page).click()
     box = page.locator("#map").bounding_box()
     assert box is not None
     cx, cy = box["x"] + box["width"] * 0.45, box["y"] + box["height"] * 0.45

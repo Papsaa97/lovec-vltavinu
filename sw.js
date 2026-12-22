@@ -1,9 +1,9 @@
 // @ts-check
-// Service worker v7: offline shell, AOPK gzip dataset, české GIS dlaždice a bezpečný bypass API/WMS dotazů
+// Service worker v8: offline shell, AOPK gzip dataset, české GIS dlaždice a bezpečný bypass API/WMS dotazů
 
 const sw = /** @type {ServiceWorkerGlobalScope} */ (/** @type {unknown} */ (self));
 
-const CACHE = 'lovec-vltavinu-v7';
+const CACHE = 'lovec-vltavinu-v8';
 const TILE_CACHE = 'lovec-vltavinu-tiles-v1';
 const SHELL = [
     './',
@@ -51,6 +51,10 @@ const SHELL = [
     './js/card.js',
     './js/zip.js',
     './js/cloud.js',
+    './js/vault.js',
+    './js/autobackup.js',
+    './js/crosshair.js',
+    './js/parking.js',
     './js/lock.js',
     './js/logbook.js',
     './js/stats.js',

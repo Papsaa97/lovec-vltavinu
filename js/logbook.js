@@ -322,9 +322,10 @@ function populateFindTrackSelect(selectedTrackId) {
 
 /**
  * @param {number | null} [id]
+ * @param {'gps' | 'cross' | null} [source] odkud vzít polohu nového nálezu
  * @returns {Promise<void>}
  */
-export async function openAddModal(id = null) {
+export async function openAddModal(id = null, source = null) {
     const f = id ? state.finds.find((x) => x.id === id) || null : null;
     if (id && !f) return;
 
@@ -366,7 +367,8 @@ export async function openAddModal(id = null) {
     byId('btn-delete-find')?.classList.toggle('hidden', !f);
 
     openModal(byId('add-modal'), '#find-name');
-    toggleLocationSource('gps');
+    // Kdo si GPS sám vypnul, míří křížem.
+    toggleLocationSource(source || (!state.userMarker && state.gpsUserStopped ? 'cross' : 'gps'));
 
     const loadTargetId = editingFindId;
     if (f && Array.isArray(f.photos) && f.photos.length) {
@@ -407,7 +409,7 @@ export async function openAddModal(id = null) {
         }
     }
 
-    if (!f && !state.userMarker && !state.gpsUserStopped) {
+    if (!f && source !== 'cross' && !state.userMarker && !state.gpsUserStopped) {
         callAction('tracker:locateUser', false, false);
     }
 }
@@ -1321,10 +1323,10 @@ export function exportGPX() {
 }
 
 /**
- * Sestaví bajty kompletního ZIP archivu (`data.json` + `photos/*.jpg` + `tracks/*.gpx`).
- * @returns {Promise<Uint8Array>}
+ * Posbírá data a fotky pro zálohu (společné pro ZIP archiv i automatickou zálohu).
+ * @returns {Promise<{ payload: ReturnType<typeof buildBackupObject>, photos: Record<string, Blob> }>}
  */
-export async function buildZipBytes() {
+export async function collectBackupParts() {
     const payload = buildBackupObject({
         sites: state.sites,
         privateSites: state.privateSites,
@@ -1360,6 +1362,15 @@ export async function buildZipBytes() {
             photos[String(key)] = blob;
         }
     }
+    return { payload, photos };
+}
+
+/**
+ * Sestaví bajty kompletního ZIP archivu (`data.json` + `photos/*.jpg` + `tracks/*.gpx`).
+ * @returns {Promise<Uint8Array>}
+ */
+export async function buildZipBytes() {
+    const { payload, photos } = await collectBackupParts();
 
     /** @type {Record<string, string>} */
     const tracksGpx = {};
@@ -1651,6 +1662,7 @@ export async function confirmImportMode(mode) {
     const skippedNote = parsed.skippedCount > 0 ? ` (přeskočeno ${parsed.skippedCount} neplatných)` : '';
     const extra = parsed.blockedImages > 0 ? ` (zablokováno ${parsed.blockedImages} nebezpečných obrázků)` : '';
     toast(`${mode === 'merge' ? 'Sloučeno se zálohou' : 'Záloha obnovena'}.${skippedNote}${extra}`);
+    emit('import:finished');
 }
 
 /**
@@ -1684,6 +1696,7 @@ export function initLogbook() {
     registerAction('logbook:quickSaveFind', quickSaveFind);
     registerAction('logbook:renderTracks', renderTracksList);
     registerAction('logbook:buildZipBytes', buildZipBytes);
+    registerAction('logbook:collectBackupParts', collectBackupParts);
     registerAction('logbook:exportZip', exportZip);
     registerAction('logbook:stageImportBytes', stageImportBytes);
     on('modals:closed', revokePendingPreview);

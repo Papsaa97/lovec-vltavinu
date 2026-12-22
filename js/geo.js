@@ -214,6 +214,129 @@ export function pointInPolygon(lat, lng, geometry, isGeoJsonLngLat = true) {
     return false;
 }
 
+/** Nejširší pás, který dává při hledání očima smysl; chrání i před nesmyslem z cizí zálohy. */
+export const MAX_SWATH_M = 10;
+/** Víc rohů pole obkreslené prstem nemá; delší obrys z importu se zjednoduší. */
+export const MAX_FIELD_VERTICES = 1000;
+/** Tři stropy, které dohromady omezují celý výpočet, ať je vstup jakýkoli. */
+const MAX_COVERAGE_CELLS = 60_000;
+const MAX_COVERAGE_EDGE_TESTS = 3_000_000;
+const MAX_COVERAGE_STEPS = 30_000_000;
+
+/**
+ * Velikost buňky podle skutečných (zaokrouhlených) rozměrů mřížky, takže strop drží i u úzkých dlouhých polí.
+ * @param {number} w
+ * @param {number} h
+ * @param {number} edges
+ * @returns {{ cell: number, cols: number, rows: number }}
+ */
+function chooseGrid(w, h, edges) {
+    let cell = Math.max(0.5, Math.sqrt((w * h) / MAX_COVERAGE_CELLS));
+    for (;;) {
+        const cols = Math.ceil(w / cell);
+        const rows = Math.ceil(h / cell);
+        const tooBig = cols * rows > MAX_COVERAGE_CELLS || (rows > 1 && rows * edges > MAX_COVERAGE_EDGE_TESTS);
+        if (!tooBig) return { cell, cols, rows };
+        cell *= 1.25;
+    }
+}
+
+/**
+ * Zjednoduší obrys na nejvýš `max` vrcholů rovnoměrným vynecháním.
+ * @template T
+ * @param {T[]} points
+ * @param {number} [max]
+ * @returns {T[]}
+ */
+export function limitVertices(points, max = MAX_FIELD_VERTICES) {
+    if (points.length <= max) return points;
+    return Array.from({ length: max }, (_, i) => points[Math.floor((i * points.length) / max)]);
+}
+
+/**
+ * Jaká část pole je prošlá: pole se rozdělí na mřížku a počítají se buňky,
+ * jejichž střed leží v pásu kolem některé stopy.
+ * @param {[number, number][]} polygon vrcholy [lat, lng]
+ * @param {Array<{ points: TrackTuplePoint[], widthM: number }>} walks
+ * @returns {number} podíl 0–1
+ */
+export function computeFieldCoverage(polygon, walks) {
+    if (!Array.isArray(polygon) || polygon.length < 3 || !walks.length) return 0;
+    const lat0 = polygon[0][0];
+    const lng0 = polygon[0][1];
+    const mLat = 111320;
+    const mLng = 111320 * Math.cos((lat0 * Math.PI) / 180);
+    /** @param {ArrayLike<number>} p */
+    const toXY = (p) => [(p[1] - lng0) * mLng, (p[0] - lat0) * mLat];
+
+    const ring = limitVertices(polygon).map(toXY);
+    let minX = Infinity; let minY = Infinity; let maxX = -Infinity; let maxY = -Infinity;
+    for (const [x, y] of ring) {
+        minX = Math.min(minX, x); maxX = Math.max(maxX, x);
+        minY = Math.min(minY, y); maxY = Math.max(maxY, y);
+    }
+    const w = maxX - minX;
+    const h = maxY - minY;
+    if (!(w > 0) || !(h > 0)) return 0;
+    const { cell, cols, rows } = chooseGrid(w, h, ring.length);
+    const walked = new Uint8Array(cols * rows);
+    let steps = 0;
+
+    scan: for (const { points, widthM } of walks) {
+        const half = Math.min(MAX_SWATH_M, Math.max(0, Number(widthM) || 0)) / 2;
+        for (let i = 1; i < points.length; i++) {
+            const [ax, ay] = toXY(points[i - 1]);
+            const [bx, by] = toXY(points[i]);
+            const dx = bx - ax;
+            const dy = by - ay;
+            const len2 = dx * dx + dy * dy;
+            // Delší skok je výpadek GPS nebo přejezd, ne prohledaný pruh.
+            if (len2 > 100 * 100) continue;
+            const c0 = Math.max(0, Math.floor((Math.min(ax, bx) - half - minX) / cell));
+            const c1 = Math.min(cols - 1, Math.floor((Math.max(ax, bx) + half - minX) / cell));
+            const r0 = Math.max(0, Math.floor((Math.min(ay, by) - half - minY) / cell));
+            const r1 = Math.min(rows - 1, Math.floor((Math.max(ay, by) + half - minY) / cell));
+            // Osmička je zhruba cena samotné přípravy úseku, i když se pole vůbec nedotkne.
+            steps += 8 + Math.max(0, r1 - r0 + 1) * Math.max(0, c1 - c0 + 1);
+            if (steps > MAX_COVERAGE_STEPS) break scan;
+            for (let r = r0; r <= r1; r++) {
+                const py = minY + (r + 0.5) * cell;
+                for (let c = c0; c <= c1; c++) {
+                    const px = minX + (c + 0.5) * cell;
+                    const t = len2 ? Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / len2)) : 0;
+                    const ex = px - (ax + t * dx);
+                    const ey = py - (ay + t * dy);
+                    if (ex * ex + ey * ey <= half * half) walked[r * cols + c] = 1;
+                }
+            }
+        }
+    }
+
+    let inside = 0;
+    let hit = 0;
+    // Po řádcích: průsečíky s obrysem se spočítají jednou za řádek, ne pro každou buňku zvlášť.
+    for (let r = 0; r < rows; r++) {
+        const py = minY + (r + 0.5) * cell;
+        /** @type {number[]} */
+        const cuts = [];
+        for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+            const [xi, yi] = ring[i];
+            const [xj, yj] = ring[j];
+            if ((yi > py) !== (yj > py)) cuts.push(((xj - xi) * (py - yi)) / (yj - yi) + xi);
+        }
+        cuts.sort((a, b) => a - b);
+        for (let k = 0; k + 1 < cuts.length; k += 2) {
+            const from = Math.max(0, Math.ceil((cuts[k] - minX) / cell - 0.5));
+            const to = Math.min(cols - 1, Math.ceil((cuts[k + 1] - minX) / cell - 0.5) - 1);
+            for (let c = from; c <= to; c++) {
+                inside++;
+                hit += walked[r * cols + c];
+            }
+        }
+    }
+    return inside ? hit / inside : 0;
+}
+
 /**
  * @param {number} lat
  * @param {number} lng

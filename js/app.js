@@ -129,7 +129,10 @@ import {
     toggleLocationSource
 } from './logbook.js';
 import { fetchBatchWeatherRegions } from './weather.js';
+import { initAutoBackup, isAutoBackupEnabled, renderAutoBackupUi, startAutoBackup } from './autobackup.js';
 import { initCloud, syncCloudInputsFromSettings } from './cloud.js';
+import { initCrosshair, syncCrosshair } from './crosshair.js';
+import { initParking, renderParking } from './parking.js';
 import { initAppLock, renderLockSettingsUi } from './lock.js';
 
 // --- NASTAVENÍ APLIKACE & SOUKROMÝ REŽIM ---
@@ -155,6 +158,7 @@ function loadAppSettings() {
     state.appSettings.privateMode = Boolean(raw.privateMode);
     state.appSettings.pinEnabled = Boolean(raw.pinEnabled);
     state.appSettings.webAuthnEnabled = Boolean(raw.webAuthnEnabled);
+    if (UI_SIZES.includes(raw.uiSize)) state.appSettings.uiSize = raw.uiSize;
     if (typeof raw.googleClientId === 'string') state.appSettings.googleClientId = raw.googleClientId;
     if (typeof raw.webdavUrl === 'string') state.appSettings.webdavUrl = raw.webdavUrl;
     const savedUnsaved = Math.max(0, Math.trunc(Number(raw.unsavedChangesCount) || 0));
@@ -217,7 +221,29 @@ function openSettingsModal(focusSection = 'security') {
     if (hapticsCb) hapticsCb.checked = state.appSettings.hapticsEnabled !== false;
     renderLockSettingsUi();
     syncCloudInputsFromSettings();
-    openModal(byId('settings-modal'), focusSection === 'cloud' ? '#webdav-url' : '#pin-setup-input');
+    renderAutoBackupUi();
+    syncSizeInputs();
+    byId('settings-scroll')?.scrollTo(0, 0);
+    openModal(byId('settings-modal'), focusSection === 'cloud' ? '#btn-backup-enable' : '#settings-haptics');
+}
+
+// --- VELIKOST OVLÁDÁNÍ ---
+const UI_SIZES = ['normal', 'large', 'xl'];
+
+/**
+ * @returns {void}
+ */
+function applyUiSize() {
+    document.documentElement.dataset.uiSize = state.appSettings.uiSize;
+}
+
+/**
+ * @returns {void}
+ */
+function syncSizeInputs() {
+    document.querySelectorAll('input[name="ui-size"]').forEach((node) => {
+        if (node instanceof HTMLInputElement) node.checked = node.value === state.appSettings.uiSize;
+    });
 }
 
 // --- MOTIV ---
@@ -411,11 +437,10 @@ function switchTab(id) {
         initMap();
         state.map?.invalidateSize();
         window.setTimeout(() => state.map?.invalidateSize(), 100);
-        if (!state.userMarker) byId('crosshair')?.classList.add('visible');
         updateRadar();
-    } else {
-        byId('crosshair')?.classList.remove('visible');
+        renderParking();
     }
+    syncCrosshair();
     if (id === 'home') updateHomeSummary();
     if (id === 'list') renderSitesList();
     if (id === 'logbook') renderLogbook();
@@ -496,6 +521,8 @@ function bindEvents() {
         const actionEl = e.target.closest('[data-action]');
         if (actionEl instanceof HTMLElement) {
             const action = actionEl.dataset.action;
+            // Nástroje z nabídky pracují na mapě, takže ji nejdřív odkryjí.
+            if (actionEl.closest('#map-tools-modal') && action !== 'close-modals') closeModals();
             if (action === 'close-modals') closeModals();
             else if (action === 'cycle-theme') cycleTheme();
             else if (action === 'open-help') openHelp();
@@ -535,6 +562,7 @@ function bindEvents() {
             else if (action === 'radar-open-nearest') openNearestRadarSite();
             else if (action === 'toggle-compass') toggleCompassMode();
             else if (action === 'toggle-ruler') toggleRuler();
+            else if (action === 'open-map-tools') openModal(byId('map-tools-modal'));
             else if (action === 'toggle-polygon-draw') togglePolygonDrawing();
             else if (action === 'polygon-undo-vertex') undoLastPolygonVertex();
             else if (action === 'polygon-finish') void openFinishPolygonModal();
@@ -547,6 +575,7 @@ function bindEvents() {
             else if (action === 'open-add-modal') openAddModal(null);
             else if (action === 'reset-db') resetDatabase();
             else if (action === 'new-site') openSiteForm(null);
+            else if (action === 'backup-badge') void (isAutoBackupEnabled() ? callAction('backup-now') : exportZip());
             else if (action === 'export-zip') void exportZip();
             else if (action === 'export-full') void exportData(true);
             else if (action === 'export-light') void exportData(false);
@@ -695,6 +724,13 @@ function bindEvents() {
         }
     });
 
+    document.querySelectorAll('input[name="ui-size"]').forEach((node) => node.addEventListener('change', (e) => {
+        if (!(e.target instanceof HTMLInputElement) || !UI_SIZES.includes(e.target.value)) return;
+        state.appSettings.uiSize = /** @type {UiSize} */ (e.target.value);
+        applyUiSize();
+        persistAppSettings();
+    }));
+
     byId('map-search')?.addEventListener('input', (e) => {
         if (e.target instanceof HTMLInputElement) filterMap(e.target.value);
     });
@@ -735,9 +771,25 @@ function syncTrackSwathSelect() {
     }
 }
 
+/**
+ * Zkratky z ikony aplikace (podržení ikony na ploše) – viz "shortcuts" v manifestu.
+ * @returns {void}
+ */
+function runLaunchShortcut() {
+    const shortcut = new URLSearchParams(location.search).get('akce');
+    if (!shortcut) return;
+    history.replaceState(null, '', location.pathname);
+    // Zamčená aplikace nesmí přes zkratku nic otevřít ani uložit.
+    if (state.appSettings.pinEnabled) return;
+    if (shortcut === 'mapa' || shortcut === 'spendlik' || shortcut === 'nalez') switchTab('map');
+    if (shortcut === 'spendlik') void quickPinFind();
+    if (shortcut === 'nalez') void openAddModal(null);
+}
+
 // --- START APLIKACE ---
 document.addEventListener('DOMContentLoaded', async () => {
     loadAppSettings();
+    applyUiSize();
     initDialogs();
     initMapModule();
     initTracker();
@@ -746,6 +798,9 @@ document.addEventListener('DOMContentLoaded', async () => {
     initLightbox();
     initLogbook();
     initCloud();
+    initCrosshair();
+    initParking();
+    initAutoBackup();
 
     on('finds:changed', updateHomeSummary);
     on('tracks:changed', updateHomeSummary);
@@ -756,6 +811,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     });
     registerAction('home:updateSummary', updateHomeSummary);
     registerAction('nav:switchTab', switchTab);
+    registerAction('app:openSettings', openSettingsModal);
 
     await initStorage();
     loadSites();
@@ -797,6 +853,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     initAppLock();
     bindEvents();
     initMap();
+    renderParking();
     refreshSavedTrackLayers();
     callAction('polygons:refresh');
     renderSitesList();
@@ -822,4 +879,6 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
 
     registerServiceWorker();
+    startAutoBackup();
+    runLaunchShortcut();
 });

@@ -500,7 +500,7 @@ def test_t4_s3_protected_reserve_alert_polygon_and_gpx_import(session: TestSessi
     expect(page.locator("#map.leaflet-container")).to_be_visible()
     page.wait_for_timeout(250)
 
-    page.locator("#page-map").get_by_role("button", name=re.compile(r"Polygon|Nakreslit|Kreslit|Oblast", re.I)).first.click()
+    locators.polygon_draw_button(page).click()
     box = page.locator("#map").bounding_box()
     assert box is not None
     cx, cy = box["x"] + box["width"] * 0.45, box["y"] + box["height"] * 0.45
