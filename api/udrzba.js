@@ -16,9 +16,11 @@ export async function GET() {
             signal: AbortSignal.timeout(20000)
         });
         ok = res.ok;
-        // Úklid prošlých společných výprav, aby v databázi nezůstala ani šifrovaná poloha.
-        const clean = await fetch(`${GROUP_ENDPOINT}/uklid`, { method: 'POST', signal: AbortSignal.timeout(20000) });
-        ok = ok && clean.ok;
+        // Dosype koš smazaných záloh a smaže prošlé společné výpravy.
+        for (const endpoint of [BACKUP_ENDPOINT, GROUP_ENDPOINT]) {
+            const clean = await fetch(`${endpoint}/uklid`, { method: 'POST', signal: AbortSignal.timeout(25000) });
+            ok = ok && clean.ok;
+        }
     } catch {
         ok = false;
     }

@@ -28,7 +28,10 @@ znamená spustit migraci, nasadit funkci a změnit tuhle adresu.
 
 ## Limity bezplatného tarifu
 
-- **Místo:** Supabase dává 1 GB na všechny soubory. Aplikace proto pustí nejvýš 200 MB na jednu zálohu a 900 MB dohromady.
+- **Místo:** Supabase dává 1 GB na všechny soubory. Aplikace proto pustí nejvýš 200 MB a 5000 fotek na jednu zálohu,
+  400 MB ze záloh založených z jedné IP adresy a 900 MB dohromady. Smazané soubory se počítají, dokud z úložiště opravdu nezmizí
+  (tabulka `lovec.trash`, dosypává ji denní úklid).
+- **Přenos:** z jedné zálohy i z jedné IP adresy jde stáhnout 500 MB denně, ze všech dohromady 3 GB měsíčně.
   Z jedné IP adresy jde založit 5 nových záloh denně. Když místo dojde, telefon to napíše a data v něm zůstanou.
 - **Uspání:** projekt bez provozu Supabase po týdnu uspí. Proti tomu se Vercel jednou denně serveru zeptá (`api/udrzba.js`,
   rozvrh ve `vercel.json`). Kdyby se uspal i tak, přijde vlastníkovi e-mail a projekt se probudí v Supabase tlačítkem
