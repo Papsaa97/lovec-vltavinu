@@ -1151,6 +1151,21 @@ describe('v6 Řádky v poli, souhlas a doporučení (js/rows.js, js/fields.js)',
         assert.equal(markWalked(plan, at(0, 4.5), at(5000, 4.5), 3000), 0);
     });
 
+    it('klikaté importované pole ani obří stopa výpočet nezdrží', () => {
+        /** @type {[number, number][]} */
+        const comb = [];
+        for (let i = 0; i < 499; i++) comb.push(at(i * 5, i % 2 ? 1500 : 5));
+        comb.push(at(2500, 0), at(0, 0));
+        const t0 = performance.now();
+        assert.equal(buildFieldPlan(comb, 5, 0), null);
+        const plan = buildFieldPlan(field, 2, 0);
+        assert.ok(plan);
+        /** @type {any} */
+        const zigzag = Array.from({ length: 300000 }, (_, i) => at(i % 2 ? 0 : 95, 1));
+        seedWalked(plan, [{ points: zigzag, at: 1 }]);
+        assert.ok(performance.now() - t0 < 1500, `trvalo ${performance.now() - t0} ms`);
+    });
+
     it('řádky sedí i na poli otočeném o libovolný úhel', () => {
         const a = (37 * Math.PI) / 180;
         const rot = (/** @type {number} */ x, /** @type {number} */ y) => at(x * Math.cos(a) - y * Math.sin(a), x * Math.sin(a) + y * Math.cos(a));
@@ -1189,6 +1204,19 @@ describe('v6 Řádky v poli, souhlas a doporučení (js/rows.js, js/fields.js)',
         // Zpátky po stejném hotovém řádku ukazuje na sousední, nepřesná GPS mlčí a mimo pole se počítá vzdálenost.
         assert.equal(go(50, rowY, 40).precise, false);
         assert.ok(go(50, 230).toFieldM > 150);
+    });
+
+    it('návrat z nepřesného bodu GPS se nepočítá jako prošlý kus řádku', () => {
+        const plan = buildFieldPlan(field, 4, 0);
+        assert.ok(plan);
+        const guide = createGuide(plan);
+        const y = plan.rows[0].y;
+        const [lat, lng] = plan.toLatLng(plan.rows[0].segments[0].from + 2, y);
+        const far = plan.toLatLng(plan.rows[0].segments[0].from + 92, y);
+        stepGuide(guide, lat, lng, 4, 1000);
+        stepGuide(guide, far[0], far[1], 60, 2000);
+        for (let t = 3; t < 12; t++) stepGuide(guide, lat, lng, 4, t * 1000);
+        assert.equal(plan.rows[0].walked, 0);
     });
 
     it('seedWalked naváže na dřívější výpravu a vzdálené stopy přeskočí', () => {

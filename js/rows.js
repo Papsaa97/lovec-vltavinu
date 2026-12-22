@@ -6,6 +6,8 @@ import { isValidCoord, limitVertices } from './geo.js';
 const M_PER_DEG = 111320;
 const MAX_ROWS = 400;
 const MAX_FIELD_M = 3000;
+/** Klikaté pole řádky rozseká na kousky; nad tenhle počet by je mapa nestihla kreslit. */
+const MAX_SEGMENTS = 4000;
 /** Řádek se dělí na úseky po dvou metrech, u nich se pamatuje, kdy se jimi prošlo. */
 const BIN_M = 2;
 const ROW_DONE_SHARE = 0.9;
@@ -89,6 +91,7 @@ export function buildFieldPlan(polygon, spacing, angleDeg) {
     /** @type {FieldRow[]} */
     const rows = [];
     let lengthM = 0;
+    let segmentCount = 0;
     for (let r = 0; r < count; r++) {
         const y = minY + margin + r * spacing;
         /** @type {number[]} */
@@ -109,6 +112,8 @@ export function buildFieldPlan(polygon, spacing, angleDeg) {
             total += bins.length;
             lengthM += cuts[k + 1] - cuts[k];
         }
+        segmentCount += segments.length;
+        if (segmentCount > MAX_SEGMENTS) return null;
         if (segments.length) rows.push({ index: rows.length, y, segments, total, walked: 0 });
     }
     return rows.length ? { rows, spacing, angleDeg, lengthM, toLocal, toLatLng } : null;
@@ -129,6 +134,25 @@ export function isRowDone(row) {
  */
 export function offLimit(plan) {
     return Math.max(plan.spacing * 0.6, 2);
+}
+
+/**
+ * Úseky řádku jdou za sebou, takže stačí půlení.
+ * @param {FieldRow} row
+ * @param {number} x
+ * @returns {RowSegment | null}
+ */
+function findSegment(row, x) {
+    let lo = 0;
+    let hi = row.segments.length - 1;
+    while (lo <= hi) {
+        const mid = (lo + hi) >> 1;
+        const seg = row.segments[mid];
+        if (x < seg.from) hi = mid - 1;
+        else if (x > seg.to) lo = mid + 1;
+        else return seg;
+    }
+    return null;
 }
 
 /**
@@ -154,7 +178,7 @@ export function markWalked(plan, from, to, at, onRow = null) {
         const y = a.y + ((b.y - a.y) * s) / steps;
         const row = onRow || nearestRow(plan, y);
         if (!row || Math.abs(y - row.y) > (onRow ? offLimit(plan) : plan.spacing / 2 + 0.3)) continue;
-        const seg = row.segments.find((g) => x >= g.from && x <= g.to);
+        const seg = findSegment(row, x);
         if (!seg) continue;
         const bin = Math.min(seg.bins.length - 1, Math.floor((x - seg.from) / BIN_M));
         if (!seg.bins[bin]) {
@@ -210,7 +234,7 @@ export function locateOnRow(plan, row, p, headingDeg) {
 }
 
 /** Kolik kroků po metru se smí nejvýš projít při načítání dřívějších výprav. */
-const MAX_SEED_STEPS = 300000;
+const MAX_SEED_STEPS = 500000;
 
 /**
  * Zapíše do řádků dřívější stopy. Body daleko od pole se přeskočí.
@@ -238,8 +262,12 @@ export function seedWalked(plan, walks) {
             const a = walk.points[i - 1];
             const b = walk.points[i];
             if (!near(a) || !near(b)) continue;
+            const p = plan.toLocal(a[0], a[1]);
+            const q = plan.toLocal(b[0], b[1]);
+            const len = Math.hypot(q.x - p.x, q.y - p.y);
+            if (len > 100) continue;
+            budget -= Math.ceil(len);
             markWalked(plan, a, b, b[2] || walk.at);
-            budget -= 20;
         }
     }
 }
@@ -352,14 +380,18 @@ export function stepGuide(guide, lat, lng, accuracyM, at) {
     const alreadyWalked = onField && pos.firstWalkedAt > 0 && at - pos.firstWalkedAt > WALKED_AFTER_MS;
 
     const here = plan.toLatLng(p.x, p.y);
-    if (!guide.anchor) {
+    if (!precise) {
+        // Z nepřesného bodu se dál nepočítá: návrat na skutečné místo by vypadal jako prošlý kus řádku.
+        guide.anchor = null;
+        guide.smooth = null;
+    } else if (!guide.anchor) {
         guide.anchor = here;
     } else {
         const a = plan.toLocal(guide.anchor[0], guide.anchor[1]);
         if (Math.hypot(p.x - a.x, p.y - a.y) >= 2) {
             // Osa x pole míří na (90 − úhel) stupňů od severu.
             guide.heading = 90 - plan.angleDeg - (Math.atan2(p.y - a.y, p.x - a.x) * 180) / Math.PI;
-            if (precise && onField) markWalked(plan, guide.anchor, here, at, row);
+            if (onField) markWalked(plan, guide.anchor, here, at, row);
             guide.anchor = here;
         }
     }

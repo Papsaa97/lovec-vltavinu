@@ -312,6 +312,14 @@ def test_t1_v6_group_trip_two_phones(session: TestSession) -> None:
         )
         assert pct >= 8, f"Co prošel druhý telefon, se má počítat i mně: {pct} %"
 
+        # Soukromý režim schová i ostatní; to, že se sdílí, zůstává vidět.
+        toggle = "document.getElementById('btn-private-mode').click()"
+        a.evaluate(toggle)
+        expect(a.locator(".group-marker")).to_have_count(0)
+        expect(a.locator("#group-pill")).to_be_visible()
+        a.evaluate(toggle)
+        expect(a.locator(".group-marker")).to_have_count(1)
+
         for body in server.bodies:
             assert b"Michal" not in body and "Lukáš".encode() not in body and b"48.8" not in body
 

@@ -9,6 +9,8 @@ const MAX_TRACK = 65536;
 const MAX_MEMBERS = 10;
 const MAX_TRIPS = 300;
 const MAX_NEW_TRIPS_PER_IP_DAY = 10;
+/** Bezplatný tarif má 5 GB přenosu měsíčně na všechno. Nad limit výpravy se posílají už jen polohy, bez stop. */
+const MAX_TRIP_TRACK_BYTES = 150 * 1024 * 1024;
 /** Telefon se hlásí po 15 s; rychlejší dotazy jsou chyba nebo zneužití. */
 const MIN_INTERVAL = '3 seconds';
 
@@ -99,7 +101,7 @@ async function sync(tripId: string, memberId: string, since: number, req: Reques
     const out = await db(async (tx) => {
         // Zámek řádku výpravy řadí zápisy za sebe, takže číslo verze nikdy nepřeskočí cizí změnu.
         const [trip] = await tx`
-            select ver, expires_at from lovec.trips where id = ${tripId} and expires_at > now() for update`;
+            select ver, expires_at, sent_bytes from lovec.trips where id = ${tripId} and expires_at > now() for update`;
         if (!trip) throw new HttpError(404, 'Výprava s tímto kódem neběží.');
         const [me] = await tx`
             select seen_at > now() - ${MIN_INTERVAL}::interval as rychle
@@ -110,7 +112,6 @@ async function sync(tripId: string, memberId: string, since: number, req: Reques
             if (n >= MAX_MEMBERS) throw new HttpError(409, 'Výprava už má 10 lidí.');
         }
         const ver = Number(trip.ver) + 1;
-        await tx`update lovec.trips set ver = ${ver} where id = ${tripId}`;
         await tx`
             insert into lovec.trip_members (trip_id, id, pos, pos_ver, track, track_ver)
             values (${tripId}, ${memberId}, ${pos}, ${ver}, ${track}, ${track ? ver : 0})
@@ -120,14 +121,17 @@ async function sync(tripId: string, memberId: string, since: number, req: Reques
                 pos_ver = excluded.pos_ver,
                 track = coalesce(excluded.track, trip_members.track),
                 track_ver = case when excluded.track is null then trip_members.track_ver else excluded.track_ver end`;
+        const withTracks = Number(trip.sent_bytes) < MAX_TRIP_TRACK_BYTES;
         const others = await tx`
             select id,
                 extract(epoch from now() - seen_at)::int as stari,
                 case when pos_ver > ${since} then translate(encode(pos, 'base64'), E'\n', '') end as poloha,
-                case when track_ver > ${since} then translate(encode(track, 'base64'), E'\n', '') end as stopa
+                case when track_ver > ${since} and ${withTracks} then translate(encode(track, 'base64'), E'\n', '') end as stopa
             from lovec.trip_members
             where trip_id = ${tripId} and id <> ${memberId}
             order by id`;
+        const sent = others.reduce((n: number, o: { stopa: string | null }) => n + (o.stopa?.length ?? 0), 0);
+        await tx`update lovec.trips set ver = ${ver}, sent_bytes = sent_bytes + ${sent} where id = ${tripId}`;
         return { verze: ver, konci: trip.expires_at, clenove: others };
     });
     return json(out);

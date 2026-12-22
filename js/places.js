@@ -2,7 +2,7 @@
 // „Moje místa dnes“ na úvodní obrazovce: pořadí vlastních polí a lokalit podle deště, stavu, nálezů a návštěv
 
 import { consentStatus, parseCzechDate, scorePlace } from './fields.js';
-import { haversineDistance, isValidCoord, pointInRing } from './geo.js';
+import { haversineDistance, isValidCoord, limitVertices, pointInRing } from './geo.js';
 import { esc } from './io.js';
 import { byId, callAction, on, registerAction, state } from './state.js';
 import { fetchWeatherBatch } from './weather.js';
@@ -11,6 +11,8 @@ const SHOWN = 5;
 /** Víc míst se podle počasí neporovnává; přednost mají ta, která vycházejí nejlíp i bez něj. */
 const MAX_COMPARED = 20;
 const MAX_POINTS_PER_TRACK = 300;
+/** Strop na práci s velkým importem: co se nestihne, se bere jako místo bez návštěv a nálezů. */
+const MAX_WORK = 8000000;
 const SITE_RADIUS_M = 300;
 const SKIP_CATEGORY = 'Přírodní rezervace / zákaz';
 
@@ -43,20 +45,30 @@ export function collectPlaces() {
         const step = Math.max(1, Math.ceil(t.points.length / MAX_POINTS_PER_TRACK));
         const points = t.points.filter((_, i) => i % step === 0);
         return { at: t.startedAt || t.id, points, box: boxAround(points) };
-    });
+    }).sort((a, b) => b.at - a.at);
+    let work = MAX_WORK;
     /**
      * @param {{ s: number, n: number, w: number, e: number }} box
      * @param {(lat: number, lng: number) => boolean} inside
+     * @param {number} cost náročnost jednoho dotazu
      * @returns {{ findsCount: number, lastVisitAt: number }}
      */
-    const activity = (box, inside) => {
+    const activity = (box, inside, cost) => {
         let findsCount = 0;
         let lastVisitAt = 0;
         /** @param {number} lat @param {number} lng */
-        const hit = (lat, lng) => lat >= box.s && lat <= box.n && lng >= box.w && lng <= box.e && inside(lat, lng);
+        const hit = (lat, lng) => {
+            if (work <= 0) return false;
+            work--;
+            if (lat < box.s || lat > box.n || lng < box.w || lng > box.e) return false;
+            work -= cost;
+            return inside(lat, lng);
+        };
         for (const f of state.finds) if (hit(f.lat, f.lng)) findsCount++;
         for (const t of tracks) {
-            if (t.at <= lastVisitAt || t.box.s > box.n || t.box.n < box.s || t.box.w > box.e || t.box.e < box.w) continue;
+            // Stopy jdou od nejnovější, takže první zásah je poslední návštěva.
+            if (work <= 0 || lastVisitAt) break;
+            if (t.box.s > box.n || t.box.n < box.s || t.box.w > box.e || t.box.e < box.w) continue;
             if (t.points.some((p) => hit(p[0], p[1]))) lastVisitAt = t.at;
         }
         return { findsCount, lastVisitAt };
@@ -66,7 +78,8 @@ export function collectPlaces() {
     const out = [];
     for (const p of state.polygons) {
         if (p.category === SKIP_CATEGORY || p.fieldStatus === 'zastaveno') continue;
-        const box = boxAround(p.points);
+        const ring = limitVertices(p.points);
+        const box = boxAround(ring);
         out.push({
             kind: 'field',
             ref: p.id,
@@ -75,7 +88,7 @@ export function collectPlaces() {
             lng: (box.w + box.e) / 2,
             status: p.fieldStatus || '',
             rating: 0,
-            ...activity(box, (lat, lng) => pointInRing(lat, lng, p.points)),
+            ...activity(box, (lat, lng) => pointInRing(lat, lng, ring), ring.length),
             consentState: consentStatus(p.consent).state
         });
     }
@@ -93,7 +106,7 @@ export function collectPlaces() {
         const visits = Array.isArray(meta?.visits) ? meta.visits : [];
         if (kind === 'public' && !meta?.rating && !meta?.status && !visits.length) return;
         if (meta?.status === 'zastaveno') return;
-        const act = activity(boxAround([[lat, lng]]), (a, b) => haversineDistance(lat, lng, a, b) <= SITE_RADIUS_M);
+        const act = activity(boxAround([[lat, lng]]), (a, b) => haversineDistance(lat, lng, a, b) <= SITE_RADIUS_M, 5);
         out.push({
             kind,
             ref,

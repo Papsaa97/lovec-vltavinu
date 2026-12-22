@@ -215,7 +215,7 @@ function renderRows() {
         map.createPane('rowsPane').style.zIndex = '415';
         layer = L.layerGroup().addTo(map);
     }
-    if (!guide) {
+    if (!guide || state.appSettings.privateMode) {
         layer.clearLayers();
         drawnKey = '';
         return;
@@ -249,9 +249,10 @@ function render() {
     renderRows();
     const hud = byId('row-hud');
     if (!hud) return;
-    hud.classList.toggle('hidden', !guide);
-    byId('page-map')?.classList.toggle('row-guiding', Boolean(guide));
-    if (!guide) return;
+    const visible = Boolean(guide) && !state.appSettings.privateMode;
+    hud.classList.toggle('hidden', !visible);
+    byId('page-map')?.classList.toggle('row-guiding', visible);
+    if (!visible) return;
     const view = describeStep();
     hud.dataset.tone = view.tone;
     hud.dataset.side = view.side;
@@ -282,6 +283,7 @@ export function initRowGuide() {
     registerAction('row-guide-detail', () => callAction('field:open', config.polyId));
     on('gps:updated', onFix);
     on('track:ended', stopRowGuide);
+    on('appSettings:changed', render);
     on('group:tracks', () => {
         if (!guide) return;
         seedWalked(guide.plan, groupWalks());

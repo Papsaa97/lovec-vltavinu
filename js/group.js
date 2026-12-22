@@ -31,6 +31,8 @@ const STALE_S = 120;
 const MAX_NAME = 20;
 const MAX_POINTS = 4000;
 const MAX_SEGMENTS = 20;
+/** Kdo odejde a vrátí se, je pro appku nový člověk; víc než tolik si jich nepamatuje. */
+const MAX_REMEMBERED = 15;
 const MAX_TRACK_BYTES = 64000;
 const MAX_JSON_BYTES = 400000;
 const COLORS = ['#7c3aed', '#db2777', '#0891b2', '#ea580c', '#4d7c0f', '#be123c', '#1d4ed8', '#a16207', '#0f766e'];
@@ -242,7 +244,7 @@ async function applyMembers(list) {
                 Object.assign(m, sanitizeSharedTrack(await open(row.stopa, `stopa:${id}`)));
                 tracksChanged = true;
             }
-            if (!old && m.name && members.size < 30) {
+            if (!old && m.name && members.size < MAX_REMEMBERED) {
                 members.set(id, m);
                 toast(`${m.name} je na výpravě s vámi.`, 3500);
             }
@@ -510,6 +512,7 @@ function renderMap() {
         layer = L.layerGroup().addTo(map);
     }
     layer.clearLayers();
+    if (state.appSettings.privateMode) return;
     for (const m of members.values()) {
         for (const points of m.segments) {
             L.polyline(points.map((p) => /** @type {[number, number]} */ ([p[0], p[1]])), {
@@ -653,6 +656,7 @@ export function initGroup() {
         callAction('nav:switchTab', 'map');
         state.map?.setView([m.lat, m.lng], Math.max(state.map.getZoom(), 17));
     });
+    on('appSettings:changed', render);
     on('gps:updated', () => {
         // První zaměření se pošle hned, ať ostatní nečekají na další kolo.
         if (active && !sentPosition && state.userMarker && config && Date.now() - config.lastAt > 3500) void sync();
