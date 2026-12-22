@@ -90,6 +90,7 @@ PYTHONDONTWRITEBYTECODE=1 python3 tests/e2e_comprehensive/run_suite.py --tier al
 | `assets/` | Zdrojový `tailwind.input.css`, kompilovaný `styles.css`, lokální fonty `.woff2` a offline `aopk-protected.json.gz` |
 | `js/` | Modulární ES architektura s `@ts-check`: `data.js`, `geo.js`, `weather.js`, `tiles.js`, `storage.js`, `io.js`, `haptics.js`, `state.js`, `dialogs.js`, `aopk.js`, `cluster.js`, `compass.js`, `map.js`, `tracker.js`, `heatmap.js`, `polygons.js`, `sites.js`, `card.js`, `zip.js`, `cloud.js`, `vault.js`, `autobackup.js`, `crosshair.js`, `parking.js`, `lock.js`, `logbook.js`, `stats.js`, `lightbox.js`, `app.js` |
 | `supabase/` | Server automatické zálohy (migrace a Edge Function) |
+| `api/udrzba.js` | Denní dotaz na server zálohy, aby ho Supabase neuspal (Vercel Cron) |
 | `vercel.json` | Nasazení na Vercel (výstup `www/`) |
 | `types/global.d.ts` | Sdílené TypeScript definice typů a rozhraní pro aplikaci |
 | `vendor/leaflet/` | Lokální Leaflet 1.9.4 (CSS, JS, ikony) |

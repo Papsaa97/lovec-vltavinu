@@ -2,14 +2,15 @@
 // Ověřování: Authorization: Bearer <64 hex> odvozený v telefonu ze záložního kódu.
 // Server ukládá jen SHA-256 otisk tokenu a šifrovaná data, která sám neumí přečíst.
 import postgres from 'npm:postgres@3.4.5';
-import { createClient } from 'npm:@supabase/supabase-js@2';
+import { createClient } from 'npm:@supabase/supabase-js@2.121.0';
 
 const BUCKET = 'lovec-zalohy';
 const MB = 1024 * 1024;
 const MAX_PHOTO = 4 * MB;
 const MAX_SNAPSHOT = 10 * MB;
-const MAX_VAULT = 500 * MB;
-const MAX_TOTAL = 10 * 1024 * MB;
+// Bezplatný tarif Supabase dává 1 GB na všechny soubory dohromady.
+const MAX_VAULT = 200 * MB;
+const MAX_TOTAL = 900 * MB;
 const MAX_NEW_VAULTS_PER_IP_DAY = 5;
 const KEEP_LATEST = 8;
 const KEEP_DAYS = 30;
@@ -93,7 +94,7 @@ async function assertQuota(tx: any, vaultId: string, incoming: number): Promise<
               + (select coalesce(sum(bytes), 0) from lovec.snapshots where vault_id = ${vaultId}) as mine,
             (select coalesce(sum(bytes), 0) from lovec.photos)
               + (select coalesce(sum(bytes), 0) from lovec.snapshots) as total`;
-    if (Number(row.mine) + incoming > MAX_VAULT) throw new HttpError(507, 'Záloha překročila limit 500 MB.');
+    if (Number(row.mine) + incoming > MAX_VAULT) throw new HttpError(507, 'Záloha překročila limit 200 MB.');
     if (Number(row.total) + incoming > MAX_TOTAL) throw new HttpError(507, 'Úložiště záloh je plné.');
 }
 

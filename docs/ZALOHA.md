@@ -23,11 +23,17 @@ Prázdná aplikace nikdy nic neodesílá, takže vymazaný telefon starou záloh
 | Databáze | schéma `lovec` (`supabase/migrations/`) |
 | Soubory | neveřejný bucket `lovec-zalohy` |
 
-Server sdílí Supabase projekt `Hasici_Portal`, ale je oddělený: vlastní schéma, vlastní bucket a role `lovec_api`,
-která na tabulky portálu nedosáhne. Adresa serveru je v `js/data.js` (`BACKUP_ENDPOINT`); přesun do jiného projektu
+Server běží ve vlastním Supabase projektu `lovec-vltavinu`. Adresa je v `js/data.js` (`BACKUP_ENDPOINT`); přesun jinam
 znamená spustit migraci, nasadit funkci a změnit tuhle adresu.
 
-Limity: 500 MB na jednu zálohu, 10 GB dohromady, 5 nových záloh denně z jedné IP adresy.
+## Limity bezplatného tarifu
+
+- **Místo:** Supabase dává 1 GB na všechny soubory. Aplikace proto pustí nejvýš 200 MB na jednu zálohu a 900 MB dohromady.
+  Z jedné IP adresy jde založit 5 nových záloh denně. Když místo dojde, telefon to napíše a data v něm zůstanou.
+- **Uspání:** projekt bez provozu Supabase po týdnu uspí. Proti tomu se Vercel jednou denně serveru zeptá (`api/udrzba.js`,
+  rozvrh ve `vercel.json`). Kdyby se uspal i tak, přijde vlastníkovi e-mail a projekt se probudí v Supabase tlačítkem
+  Resume project. Telefony mezitím zálohu samy zkoušejí znovu.
+- Placený tarif obě omezení ruší; pak stačí zvednout `MAX_VAULT` a `MAX_TOTAL` ve funkci.
 
 ## Přechod na jinou adresu aplikace
 

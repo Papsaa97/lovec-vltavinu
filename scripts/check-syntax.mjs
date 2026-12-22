@@ -28,6 +28,7 @@ function collectJsFiles(dirPath) {
 /** @type {string[]} */
 const files = [
     ...collectJsFiles(join(ROOT, 'js')),
+    ...collectJsFiles(join(ROOT, 'api')),
     ...(existsSync(join(ROOT, 'sw.js')) ? [join(ROOT, 'sw.js')] : []),
     ...collectJsFiles(join(ROOT, 'scripts')),
     ...readdirSync(join(ROOT, 'tests'), { withFileTypes: true })

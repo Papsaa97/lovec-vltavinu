@@ -17,6 +17,7 @@
   },
   "include": [
     "js/**/*.js",
+    "api/**/*.js",
     "types/**/*.d.ts",
     "tests/**/*.mjs",
     "scripts/**/*.mjs"
