@@ -96,7 +96,7 @@
     --tap: 48px;
     /* Sloupec šesti tlačítek se musí vejít mezi panel výpravy a spodní lištu i na nízkém displeji. */
     --map-btn-max: 58px;
-    --map-btn: clamp(46px, calc((100dvh - var(--nav-h) - 240px) / 6.2), var(--map-btn-max));
+    --map-btn: clamp(46px, calc((100dvh - var(--nav-h) - 240px) / 7.3), var(--map-btn-max));
     --map-btn-primary: calc(var(--map-btn) * 1.17);
     --map-icon: 1.45rem;
     --map-label: 10px;
@@ -1288,10 +1288,59 @@ html.dark .field-label { color: #b6c4bd; }
     cursor: pointer;
 }
 
+.place-card {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    width: 100%;
+    padding: 12px;
+    border-radius: 14px;
+    text-align: left;
+}
+
+.place-rank {
+    flex: none;
+    width: 28px;
+    height: 28px;
+    display: grid;
+    place-items: center;
+    border-radius: 9999px;
+    background: #15803d;
+    color: #ffffff;
+    font-weight: 800;
+    font-size: 0.9rem;
+}
+
+.place-name { display: block; font-weight: 700; font-size: 1rem; }
+.place-reasons { display: flex; flex-wrap: wrap; gap: 2px 10px; margin-top: 2px; font-size: 0.8rem; color: #5b6b63; }
+.place-reasons [data-good="true"] { color: #166534; font-weight: 600; }
+.place-reasons [data-good="false"] { color: #9a3412; }
+html.dark .place-reasons { color: #a7b5ae; }
+html.dark .place-reasons [data-good="true"] { color: #86efac; }
+html.dark .place-reasons [data-good="false"] { color: #fdba74; }
+
+.drafts-banner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 12px;
+    padding: 6px 6px 6px 14px;
+    border-radius: 14px;
+    background: #fef3c7;
+    color: #78350f;
+    font-weight: 700;
+    font-size: 0.9rem;
+}
+
+.drafts-banner.hidden { display: none; }
+.drafts-banner button { flex: none; padding: 0 14px; border-radius: 10px; background: #78350f; color: #ffffff; }
+html.dark .drafts-banner { background: #451a03; color: #fde68a; }
+
 .row-hud {
     position: absolute;
     left: 12px;
-    bottom: calc(var(--above-nav) + 2 * var(--tap) + 20px);
+    bottom: var(--above-nav);
     width: calc(100% - var(--map-btn-primary) - 32px);
     max-width: 380px;
     z-index: 3000;
@@ -1305,7 +1354,9 @@ html.dark .field-label { color: #b6c4bd; }
     transition: background-color 0.2s;
 }
 
-.row-hud.hidden { display: none; }
+.row-hud.hidden,
+.row-guiding .search-overlay,
+.row-guiding .gps-stop-pill { display: none; }
 .row-hud[data-tone="ok"] { background: #14532d; }
 .row-hud[data-tone="warn"] { background: #9a3412; }
 
@@ -1476,9 +1527,13 @@ html.dark .tool-desc { color: #a9bab2; }
         justify-items: end;
     }
 
-    .search-overlay {
+    .search-overlay,
+    .row-hud {
         width: calc(100% - var(--map-btn-primary) - var(--map-btn) - 39px);
     }
+
+    .row-hud { flex-direction: column; }
+    .row-hud-stop { min-height: 44px; }
 
     .crosshair-label {
         top: auto;

@@ -1319,6 +1319,17 @@
             <svg class="icon text-gray-400" aria-hidden="true"><use href="icons/sprite.svg#chevron-right"></use></svg>
         </button>
 
+        <section id="my-places-section" class="mb-7 hidden" aria-labelledby="my-places-title">
+            <div class="flex items-center justify-between mb-3 border-b pb-2">
+                <h3 id="my-places-title" class="font-bold text-gray-700 dark:text-gray-300 text-lg flex items-center gap-2">
+                    <svg class="icon text-emerald-700 dark:text-emerald-400" aria-hidden="true"><use href="icons/sprite.svg#map-pin"></use></svg>
+                    <span>Moje místa dnes</span>
+                </h3>
+                <span id="my-places-status" class="text-[11px] text-gray-500 dark:text-gray-400"></span>
+            </div>
+            <div id="my-places-list" class="space-y-1.5"></div>
+        </section>
+
         <section id="weather-dashboard-section" class="mb-7">
             <div class="flex items-center justify-between mb-3 border-b pb-2">
                 <h3 class="font-bold text-gray-700 dark:text-gray-300 text-lg flex items-center gap-2">
@@ -1492,6 +1503,7 @@
             <span>Vypnout GPS</span>
         </button>
 
+        <input type="file" id="quick-photo-input" class="hidden" accept="image/*" capture="environment" aria-label="Fotka nálezu">
         <div class="map-controls">
             <button type="button" id="btn-map-tools" data-action="open-map-tools" class="map-btn" aria-label="Další nástroje mapy">
                 <svg class="icon" aria-hidden="true"><use href="icons/sprite.svg#sliders"></use></svg>
@@ -1513,6 +1525,10 @@
             <button type="button" id="btn-quick-pin" data-action="quick-pin" class="map-btn" aria-label="Rychlý špendlík">
                 <svg class="icon" aria-hidden="true"><use href="icons/sprite.svg#map-pin"></use></svg>
                 <span class="map-btn-label">Špendlík</span>
+            </button>
+            <button type="button" id="btn-quick-photo" data-action="quick-photo" class="map-btn" aria-label="Vyfotit nález">
+                <svg class="icon" aria-hidden="true"><use href="icons/sprite.svg#camera"></use></svg>
+                <span class="map-btn-label">Vyfotit</span>
             </button>
             <button type="button" id="btn-add-find" data-action="open-add-modal" class="map-btn map-btn-primary" aria-label="Přidat nález">
                 <svg class="icon" aria-hidden="true"><use href="icons/sprite.svg#plus"></use></svg>
@@ -1653,6 +1669,10 @@
                 </select>
             </div>
 
+            <div id="finds-drafts" class="drafts-banner hidden">
+                <span id="finds-drafts-text"></span>
+                <button type="button" id="btn-finds-drafts" data-action="toggle-finds-drafts" aria-pressed="false">Ukázat jen je</button>
+            </div>
             <div id="logbook-list" class="space-y-3 pb-20"></div>
         </div>
 

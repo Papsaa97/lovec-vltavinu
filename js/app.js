@@ -134,6 +134,8 @@ import { initCloud, syncCloudInputsFromSettings } from './cloud.js';
 import { initCrosshair, syncCrosshair } from './crosshair.js';
 import { initParking, renderParking } from './parking.js';
 import { initFieldSheet } from './fieldsheet.js';
+import { initPlaces } from './places.js';
+import { initQuickPhoto } from './quickphoto.js';
 import { initRowGuide } from './rowguide.js';
 import { initAppLock, renderLockSettingsUi } from './lock.js';
 
@@ -594,6 +596,7 @@ function bindEvents() {
             else if (action === 'lightbox-zoom') toggleLightboxZoom();
             else if (action === 'lightbox-map') showFindOnMap(getCurrentLightboxFindId());
             else if (action === 'lightbox-edit') { const id = getCurrentLightboxFindId(); closeModals(); openAddModal(id); }
+            else if (action === 'place-open') callAction('place-open', actionEl);
             else if (action) { void callAction(action); }
             return;
         }
@@ -805,6 +808,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     initParking();
     initRowGuide();
     initFieldSheet();
+    initQuickPhoto();
+    initPlaces();
     initAutoBackup();
 
     on('finds:changed', updateHomeSummary);
@@ -864,6 +869,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     renderSitesList();
     updateHomeSummary();
     void renderHomeWeatherDashboard();
+    callAction('places:refresh');
     await renderLogbook();
 
     const hasCustomSites = localStorage.getItem(STORAGE_SITES) !== null

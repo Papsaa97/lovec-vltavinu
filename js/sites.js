@@ -271,6 +271,7 @@ export function savePrivateSites() {
  * @returns {boolean}
  */
 export function saveSiteMeta() {
+    emit('sites:metaChanged');
     return safeSetItem(STORAGE_SITE_META, JSON.stringify(state.siteMeta));
 }
 
@@ -1213,6 +1214,7 @@ export function initSites() {
 
     registerAction('sites:openDetails', openSiteDetails);
     registerAction('sites:reload', loadSites);
+    registerAction('sites:getMeta', (/** @type {Site} */ s) => state.siteMeta[getSiteMetaKey(s)]);
     registerAction('sites:renderList', renderSitesList);
     registerAction('sites:openForm', openSiteForm);
     registerAction('sites:openRegionFilter', openRegionInDatabase);

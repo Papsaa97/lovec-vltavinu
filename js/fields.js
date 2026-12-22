@@ -74,6 +74,15 @@ export function consentStatus(consent, now = Date.now()) {
     return { state: 'valid', label: `Souhlas do ${day}` };
 }
 
+/**
+ * @param {unknown} text datum ve tvaru „22. 12. 2026“
+ * @returns {number} 0, když to datum není
+ */
+export function parseCzechDate(text) {
+    const m = String(text ?? '').match(/^(\d{1,2})\.\s*(\d{1,2})\.\s*(\d{4})$/);
+    return m ? new Date(Number(m[3]), Number(m[2]) - 1, Number(m[1])).getTime() : 0;
+}
+
 /** @type {Record<string, { points: number, reason: string }>} */
 const WEATHER_POINTS = {
     ideal: { points: 40, reason: 'omyté deštěm' },

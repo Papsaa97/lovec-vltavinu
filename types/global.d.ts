@@ -249,6 +249,12 @@ declare global {
         note: string;
     }
 
+    interface QuickPosition {
+        lat: number;
+        lng: number;
+        acc: number | null;
+    }
+
     interface PlaceFacts {
         kind: 'field' | 'private' | 'public';
         ref: number;

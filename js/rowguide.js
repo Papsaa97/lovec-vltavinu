@@ -12,7 +12,7 @@ import { readJSON, safeSetItem } from './storage.js';
 export const ROW_SPACINGS = [2, 3, 4, 5];
 
 /**
- * @typedef {{ polyId: number, spacing: number, across: boolean, history: boolean, sound: boolean }} RowGuideConfig
+ * @typedef {{ polyId: number, spacing: number, across: boolean, history: boolean, sound: boolean, flip?: boolean }} RowGuideConfig
  */
 
 /** @type {RowGuideConfig} */
@@ -25,6 +25,9 @@ let builtFor = 0;
 /** @type {L.LayerGroup | null} */
 let layer = null;
 let drawnKey = '';
+let zoomOnFix = false;
+/** Řádky musí být na mapě od sebe k rozeznání. */
+const GUIDE_ZOOM = 19;
 
 /** @type {Record<import('./rows.js').GuideAlert, { buzz: number[], tones: number[] }>} */
 const ALERTS = {
@@ -60,7 +63,7 @@ export function describeRows(poly, spacing, across) {
  * @returns {boolean}
  */
 function buildGuide(poly) {
-    const plan = buildFieldPlan(poly.points, config.spacing, longestEdgeAngle(poly.points) + (config.across ? 90 : 0));
+    const plan = buildFieldPlan(poly.points, config.spacing, longestEdgeAngle(poly.points) + (config.across ? 90 : 0) + (config.flip ? 180 : 0));
     if (!plan) return false;
     const walks = config.history ? state.tracks.map((t) => ({ points: t.points, at: t.startedAt || t.id })) : [];
     if (state.activeTrack) walks.push({ points: state.activeTrack.points, at: state.activeTrack.startedAt });
@@ -70,6 +73,22 @@ function buildGuide(poly) {
     lastStep = null;
     drawnKey = '';
     return true;
+}
+
+/**
+ * Řádek 1 má být na té straně pole, kde stojím.
+ * @param {FieldPolygon} poly
+ * @returns {void}
+ */
+function numberFromMySide(poly) {
+    if (!guide || !state.userMarker) return;
+    const ll = state.userMarker.getLatLng();
+    const { rows, toLocal } = guide.plan;
+    const y = toLocal(ll.lat, ll.lng).y;
+    if (Math.abs(rows[rows.length - 1].y - y) >= Math.abs(rows[0].y - y)) return;
+    config.flip = !config.flip;
+    buildGuide(poly);
+    safeSetItem(STORAGE_ROW_GUIDE, JSON.stringify(config));
 }
 
 /**
@@ -97,10 +116,8 @@ export async function startRowGuide(next) {
     else if (!state.activeTrack) await callAction('tracker:start');
     else callAction('tracker:locateUser', true, true);
     if (state.activeTrack) state.activeTrack.swathWidthM = config.spacing;
-    if (state.map) {
-        if (state.userMarker) state.map.setView(state.userMarker.getLatLng(), Math.min(19, state.map.getMaxZoom()));
-        else state.map.fitBounds(poly.points, { padding: [45, 45], maxZoom: 19 });
-    }
+    zoomOnFix = true;
+    if (!state.userMarker) state.map?.fitBounds(poly.points, { padding: [45, 45], maxZoom: GUIDE_ZOOM });
     onFix();
     emit('rows:changed');
 }
@@ -134,6 +151,12 @@ function onFix() {
         return;
     }
     const ll = state.userMarker.getLatLng();
+    if (zoomOnFix) {
+        zoomOnFix = false;
+        const poly = state.polygons.find((p) => p.id === config.polyId);
+        if (poly) numberFromMySide(poly);
+        state.map?.setView(ll, Math.min(GUIDE_ZOOM, state.map.getMaxZoom()));
+    }
     lastStep = stepGuide(guide, ll.lat, ll.lng, state.userAccuracy ?? 99, Date.now());
     if (lastStep.alert) {
         const signal = ALERTS[lastStep.alert];
@@ -239,7 +262,8 @@ export function initRowGuide() {
             spacing: ROW_SPACINGS.includes(saved.spacing) ? saved.spacing : 3,
             across: saved.across === true,
             history: saved.history !== false,
-            sound: typeof saved.sound === 'boolean' ? saved.sound : !canVibrate()
+            sound: typeof saved.sound === 'boolean' ? saved.sound : !canVibrate(),
+            flip: saved.flip === true
         };
     }
     registerAction('rows:resume', resumeRowGuide);
