@@ -76,7 +76,8 @@ export const state = {
         privateMode: false,
         pinEnabled: false,
         webAuthnEnabled: false,
-        unsavedChangesCount: 0
+        unsavedChangesCount: 0,
+        uiSize: 'large'
     }
 };
 

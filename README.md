@@ -1,4 +1,4 @@
-# Lovec Vltavínů (Pro Edice v4)
+# Lovec Vltavínů (Pro Edice v5)
 
 Terénní mobilní webová aplikace (**PWA**) pro hledače vltavínů: **199 lokalit** v Čechách a na Moravě, **6 mapových podkladů** vč. **ČÚZK Ortofoto / ZTM / LiDAR DMR 5G**, **4 české GIS překryvy** (**ČGS Geologie**, **AOPK Chráněná území**, **ČÚZK Katastr**, **LPIS**), **GPS stopař s obnovou po pádu**, **5-oblastní srážkový přehled „Po dešti“**, **IndexedDB v5 úložiště**, **sběratelská PNG karta bez GPS** a **kompletní `.zip` archiv** se šifrovaným zámkem PIN/WebAuthn.
 
@@ -6,7 +6,19 @@ Aplikace funguje přímo jako statický web na HTTPS / GitHub Pages (100 % offli
 
 ---
 
-## Hlavní funkce v4
+## Novinky v5
+
+- **Zaměřovací kříž** je vidět vždy, když mapa nestojí na vaší poloze. Po vypnutí GPS se vrátí (dřív zmizel nadobro). Klepnutím na jeho popisek se otevře **Bod pod křížem**: souřadnice, vzdálenost, nejbližší lokalita, ochrana AOPK, přidání nálezu, uložení místa, navigace.
+- **Mapa jede s vámi**, dokud ji neposunete prstem.
+- **Velká tlačítka** ve třech velikostech (Normální, Velká, Do rukavic) a popisky na mapě. Méně časté nástroje jsou pod tlačítkem Nástroje.
+- **Kde stojí auto:** uloží místo a šipka se vzdáleností dovede zpátky.
+- **Prohledáno X %:** u obkresleného pole se ze stop výprav počítá, kolik už je prošlé, i živě při chůzi.
+- **Automatická šifrovaná záloha** bez registrace, obnova záložním kódem na jiném telefonu. Podrobnosti v [`docs/ZALOHA.md`](docs/ZALOHA.md).
+- **Zkratky na ikoně aplikace** (podržení ikony): Špendlík, Nález, Mapa.
+
+---
+
+## Hlavní funkce
 
 ### 1. Mapy, české GIS vrstvy & prostorové nástroje
 - **6 mapových podkladů (Layer Sheet):** **Základní (OSM)**, **ČÚZK Ortofoto ČR**, **Státní mapa ČR (ČÚZK ZTM)**, **LiDAR reliéf (ČÚZK DMR 5G)**, **Esri Satelit** a **OpenTopoMap** — bez barevné inverze u leteckých/reliéfních/státních vrstev v tmavém režimu.
@@ -59,11 +71,11 @@ Poté otevřete <http://localhost:8000>.
 ```bash
 npm ci                       # instalace Tailwind CLI, TypeScriptu a dev závislostí
 npm run build:css            # kompilace assets/styles.css z assets/tailwind.input.css
-npm run check                # node --check modulů + tsc kontrola (app i sw.js) + 31 unit testů
+npm run check                # node --check modulů + tsc kontrola (app i sw.js) + 35 unit testů
 npm run prepare:native       # příprava statického balíčku www/ pro Capacitor (Android / iOS)
 python3 tests/e2e.spec.py    # základní Playwright E2E smoke test
 PYTHONDONTWRITEBYTECODE=1 python3 tests/e2e_comprehensive/run_suite.py --tier all --workers 4
-                             # kompletní sada E2E testů napříč úrovněmi Tier 1–5 (145 testů)
+                             # kompletní sada E2E testů napříč úrovněmi Tier 1–5 (149 testů)
 ```
 
 ---
@@ -74,7 +86,9 @@ PYTHONDONTWRITEBYTECODE=1 python3 tests/e2e_comprehensive/run_suite.py --tier al
 | --- | --- |
 | `index.html` | Aplikační kostra (Domů, Mapa, Databáze, Zápisník, bottom-sheet modály, Lightbox, Zámek) |
 | `assets/` | Zdrojový `tailwind.input.css`, kompilovaný `styles.css`, lokální fonty `.woff2` a offline `aopk-protected.json.gz` |
-| `js/` | Modulární ES architektura s `@ts-check`: `data.js`, `geo.js`, `weather.js`, `tiles.js`, `storage.js`, `io.js`, `haptics.js`, `state.js`, `dialogs.js`, `aopk.js`, `cluster.js`, `compass.js`, `map.js`, `tracker.js`, `heatmap.js`, `polygons.js`, `sites.js`, `card.js`, `zip.js`, `cloud.js`, `lock.js`, `logbook.js`, `stats.js`, `lightbox.js`, `app.js` |
+| `js/` | Modulární ES architektura s `@ts-check`: `data.js`, `geo.js`, `weather.js`, `tiles.js`, `storage.js`, `io.js`, `haptics.js`, `state.js`, `dialogs.js`, `aopk.js`, `cluster.js`, `compass.js`, `map.js`, `tracker.js`, `heatmap.js`, `polygons.js`, `sites.js`, `card.js`, `zip.js`, `cloud.js`, `vault.js`, `autobackup.js`, `crosshair.js`, `parking.js`, `lock.js`, `logbook.js`, `stats.js`, `lightbox.js`, `app.js` |
+| `supabase/` | Server automatické zálohy (migrace a Edge Function) |
+| `vercel.json` | Nasazení na Vercel (výstup `www/`) |
 | `types/global.d.ts` | Sdílené TypeScript definice typů a rozhraní pro aplikaci |
 | `vendor/leaflet/` | Lokální Leaflet 1.9.4 (CSS, JS, ikony) |
 | `icons/` | Vektorový `sprite.svg` a PWA ikony (`icon.svg`, PNG, `apple-touch-icon.png`) |

@@ -5,7 +5,9 @@ import { checkProtectedAreas } from './aopk.js';
 import { closeModals, openModal, showAlert, showConfirm } from './dialogs.js';
 import { findNearestSite, fmtDist, fmtDuration, haversineDistance } from './geo.js';
 import { vibrate } from './haptics.js';
+import { isMapCenteredOnUser, syncCrosshair } from './crosshair.js';
 import { esc } from './io.js';
+import { findPolygonAt, getPolygonCoveragePct } from './polygons.js';
 import {
     clearTrackDraft,
     getAllTracks,
@@ -18,6 +20,7 @@ import {
     callAction,
     emit,
     isMapPageActive,
+    markUnsavedChange,
     on,
     registerAction,
     state,
@@ -209,8 +212,25 @@ export function stopGpsWatch(silent = false) {
         navigator.geolocation.clearWatch(state.gpsWatchId);
         state.gpsWatchId = null;
     }
+    clearUserPosition();
     updateGpsUiState();
     if (!silent) toast('Sledování GPS vypnuto.');
+}
+
+/**
+ * Po vypnutí GPS nesmí na mapě zůstat stará poloha: radar i nový nález by se počítaly z místa,
+ * kde už nejsem, a zaměřovací kříž by zůstal schovaný.
+ * @returns {void}
+ */
+function clearUserPosition() {
+    state.userMarker?.remove();
+    state.accuracyCircle?.remove();
+    state.userMarker = null;
+    state.accuracyCircle = null;
+    state.userAccuracy = null;
+    state.centerOnNextFix = false;
+    syncCrosshair();
+    emit('gps:updated');
 }
 
 /**
@@ -221,6 +241,22 @@ export function getActiveTrackElapsedSec() {
     if (!track) return 0;
     const liveMs = track.paused ? 0 : Math.max(0, Date.now() - track.lastResumeMs);
     return Math.max(0, Math.floor((track.elapsedBeforePauseMs + liveMs) / 1000));
+}
+
+let liveFieldNote = '';
+let liveFieldAt = 0;
+
+/**
+ * Průběžně dopočítává, kolik z pole, na kterém stojím, už je prošlé.
+ * @param {number} lat
+ * @param {number} lng
+ * @returns {void}
+ */
+function updateLiveFieldCoverage(lat, lng) {
+    if (Date.now() - liveFieldAt < 5000) return;
+    liveFieldAt = Date.now();
+    const poly = findPolygonAt(lat, lng);
+    liveFieldNote = poly ? ` · pole ${getPolygonCoveragePct(poly)} %` : '';
 }
 
 /**
@@ -255,7 +291,7 @@ export function updateTrackHud() {
     if (statusEl) {
         statusEl.innerText = track.paused
             ? 'Pozastaveno'
-            : `Záznam (${track.points.length} b.)`;
+            : `Záznam (${track.points.length} b.)${liveFieldNote}`;
     }
     dotEl?.classList.toggle('paused', track.paused);
     pauseUse?.setAttribute('href', `icons/sprite.svg#${track.paused ? 'play' : 'pause'}`);
@@ -388,6 +424,7 @@ export function recordPointToActiveTrack(lat, lng, accuracy = 10) {
     }
     pts.push([cleanLat, cleanLng, Date.now()]);
 
+    updateLiveFieldCoverage(cleanLat, cleanLng);
     renderActiveTrackPolyline();
     updateTrackHud();
     persistActiveDraft();
@@ -422,7 +459,16 @@ export async function startTrackRecording() {
     state.activeTrackTimer = window.setInterval(updateTrackHud, 1000);
     updateTrackHud();
     vibrate(25, state.appSettings.hapticsEnabled !== false);
-    toast('Stopař výpravy spuštěn – zaznamenávám trasu na poli.');
+    if (callAction('parking:get')) {
+        toast('Stopař výpravy spuštěn – zaznamenávám trasu na poli.');
+    } else {
+        toastWithAction(
+            'Stopař výpravy spuštěn – zaznamenávám trasu na poli.',
+            'Tady parkuju',
+            () => callAction('parking-here'),
+            5000
+        );
+    }
 }
 
 /**
@@ -460,6 +506,8 @@ export function cleanupActiveTrack() {
     }
     state.activeTrackPolyline = null;
     state.activeTrack = null;
+    liveFieldNote = '';
+    liveFieldAt = 0;
     clearAopkTrackWarning();
     releaseWakeLock();
     refreshSwathLayers();
@@ -543,6 +591,7 @@ export async function finishTrackRecording() {
     state.tracks = await getAllTracks();
     refreshSavedTrackLayers();
     emit('tracks:changed');
+    markUnsavedChange();
     vibrate([25, 30, 40], state.appSettings.hapticsEnabled !== false);
     toast(`Výprava uložena (${fmtDist(record.distanceM)}, ${fmtDuration(durationSec)}).`);
 }
@@ -630,6 +679,7 @@ export async function recoverDraftSave() {
     state.tracks = await getAllTracks();
     refreshSavedTrackLayers();
     emit('tracks:changed');
+    markUnsavedChange();
     toast(`Obnovená výprava uložena (${fmtDist(record.distanceM)}).`);
 }
 
@@ -770,6 +820,8 @@ function onGpsPosition(position) {
     /** @type {[number, number]} */
     const ll = [position.coords.latitude, position.coords.longitude];
     const acc = position.coords.accuracy;
+    // Dokud mapou nikdo nepohnul, jede s vámi; po posunutí prstem zůstane, kde je.
+    const follow = isMapPageActive() && isMapCenteredOnUser();
     state.userAccuracy = acc;
 
     if (!state.userMarker) {
@@ -799,6 +851,8 @@ function onGpsPosition(position) {
     if (state.centerOnNextFix) {
         map.setView(ll, Math.max(map.getZoom(), 16));
         state.centerOnNextFix = false;
+    } else if (follow) {
+        map.panTo(ll, { animate: false });
     }
 
     recordPointToActiveTrack(ll[0], ll[1], acc);
@@ -806,7 +860,6 @@ function onGpsPosition(position) {
         void checkLiveAopkPosition(ll[0], ll[1]);
     }
 
-    byId('crosshair')?.classList.remove('visible');
     emit('gps:updated');
 }
 
@@ -821,9 +874,6 @@ function onGpsError(error) {
         toast('Přístup k poloze byl zamítnut. Povolte ho v nastavení prohlížeče.');
     } else if (!state.userMarker) {
         toast('GPS signál zatím není k dispozici.');
-    }
-    if (!state.userMarker && isMapPageActive()) {
-        byId('crosshair')?.classList.add('visible');
     }
     emit('gps:updated');
 }

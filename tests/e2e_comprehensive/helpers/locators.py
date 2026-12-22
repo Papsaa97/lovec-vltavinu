@@ -36,8 +36,21 @@ def layer_sheet_modal(page: Page) -> Locator:
     return page.locator("#layer-sheet-modal.open")
 
 
+def _open_map_tools(page: Page) -> None:
+    if page.locator("#map-tools-modal.open").count() == 0:
+        page.locator("#btn-map-tools").click()
+
+
 def offline_tiles_button(page: Page) -> Locator:
+    """Tlačítko žije v nabídce Nástroje mapy, takže ji nejdřív otevře."""
+    _open_map_tools(page)
     return page.locator("#btn-offline-tiles")
+
+
+def polygon_draw_button(page: Page) -> Locator:
+    """Tlačítko žije v nabídce Nástroje mapy, takže ji nejdřív otevře."""
+    _open_map_tools(page)
+    return page.locator("#btn-polygon-draw")
 
 
 def offline_modal(page: Page) -> Locator:

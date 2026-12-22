@@ -335,6 +335,7 @@ def run_tests():
             assert page.evaluate("() => window.__wakeLockActive") is False
 
             # 4. Offline stažení dlaždic aktuálního výřezu (s pojmenováním oblasti a odhadem MB)
+            page.locator("#btn-map-tools").click()
             page.locator("#btn-offline-tiles").click()
             page.locator("#offline-modal.open").wait_for(state="visible")
             assert "MB" in page.locator("#offline-plan-size").inner_text()

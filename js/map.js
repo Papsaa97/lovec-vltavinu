@@ -66,7 +66,10 @@ let siteLayerGroup = null;
 /** @type {L.LayerGroup | null} */
 let findLayerGroup = null;
 
-const compassCtrl = createCompassController(() => updateRadar());
+const compassCtrl = createCompassController(() => {
+    updateRadar();
+    emit('compass:changed');
+});
 
 /**
  * @returns {Promise<void>}
@@ -265,11 +268,6 @@ export function initMap() {
     syncHeatmapLayer();
     refreshPolygonsOnMap();
 
-    map.on('movestart', () => {
-        if (!state.userMarker && isMapPageActive()) {
-            byId('crosshair')?.classList.add('visible');
-        }
-    });
     map.on('move', () => {
         emit('map:moved');
         updateRadar();
@@ -429,6 +427,7 @@ export function toggleRuler() {
     const map = state.map;
     isRulerActive = !isRulerActive;
     byId('btn-ruler')?.classList.toggle('active-tool', isRulerActive);
+    byId('ruler-pill')?.classList.toggle('hidden', !isRulerActive);
     if (isRulerActive) {
         toast('Měření: klepněte na mapu pro start a potom pro cíl.');
     } else if (map) {
@@ -927,6 +926,7 @@ export function initMapModule() {
             void compassCtrl.requestAccess().then(() => updateRadar());
         }
     });
+    registerAction('map:getHeading', () => (compassCtrl.isActive() ? compassCtrl.getHeading() : null));
     registerAction('map:setSwathWidth', setSwathWidth);
     registerAction('map:toggleCompass', toggleCompassMode);
     on('sites:changed', refreshMarkers);

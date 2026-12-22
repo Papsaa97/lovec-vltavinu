@@ -85,7 +85,7 @@ def test_t3_a7_a8_private_sites_field_meta_polygons_zip_merge_and_panic_mode(ses
     page.wait_for_timeout(250)
 
     # 3. Draw custom polygon on map
-    page.locator("#page-map").get_by_role("button", name=re.compile(r"Polygon|Nakreslit|Kreslit|Oblast", re.I)).first.click()
+    locators.polygon_draw_button(page).click()
     box = page.locator("#map").bounding_box()
     assert box is not None
     cx, cy = box["x"] + box["width"] * 0.45, box["y"] + box["height"] * 0.45

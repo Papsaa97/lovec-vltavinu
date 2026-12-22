@@ -14,6 +14,7 @@ import {
     buildMapyCzUrl,
     buildNavigationUrl,
     calculateBearing,
+    computeFieldCoverage,
     computeTrackDistance,
     findNearestSite,
     fmtCoord,
@@ -40,6 +41,17 @@ import {
     sanitizeSiteMetaMap,
     sanitizeTrack
 } from '../js/io.js';
+import {
+    decryptBytes,
+    deriveVaultKeys,
+    encryptBytes,
+    formatBackupCode,
+    generateBackupCode,
+    normalizeBackupCode,
+    packJson,
+    photoVaultName,
+    unpackJson
+} from '../js/vault.js';
 import { createBackupZip, extractBackupZip } from '../js/zip.js';
 import { computeLockoutMs, hashPinPbkdf2 } from '../js/lock.js';
 import {
@@ -987,3 +999,50 @@ describe('M5 ZIP archiv, Merge deduplikace a PBKDF2 zámek (js/zip.js, js/io.js,
 
 
 
+
+describe('v5 Prohledané pole a šifrovaná záloha (js/geo.js, js/vault.js)', () => {
+    const m = 1 / 111320;
+    const k = m / Math.cos((49 * Math.PI) / 180);
+    /** @type {[number, number][]} */
+    const field = [[49, 14.5], [49 + 100 * m, 14.5], [49 + 100 * m, 14.5 + 100 * k], [49, 14.5 + 100 * k]];
+    /** @param {number} y @returns {[number, number][]} */
+    const row = (y) => Array.from({ length: 21 }, (_, i) => [49 + y * m, 14.5 + i * 5 * k]);
+
+    it('computeFieldCoverage počítá podíl prošlých pruhů a nezapočítá překryvy dvakrát', () => {
+        assert.equal(computeFieldCoverage(field, []), 0);
+        const one = computeFieldCoverage(field, [{ points: row(50), widthM: 10 }]);
+        assert.ok(Math.abs(one - 0.1) < 0.02, `jeden 10m pruh na 100m poli: ${one}`);
+        const twice = computeFieldCoverage(field, [{ points: row(50), widthM: 10 }, { points: row(50), widthM: 10 }]);
+        assert.equal(twice, one);
+        const all = computeFieldCoverage(field, Array.from({ length: 11 }, (_, i) => ({ points: row(i * 10), widthM: 10.5 })));
+        assert.ok(all > 0.99, `celé pole: ${all}`);
+    });
+
+    it('computeFieldCoverage ignoruje skok GPS delší než 100 m', () => {
+        const jump = /** @type {[number, number][]} */ ([[49 + 50 * m, 14.5 - 60 * k], [49 + 50 * m, 14.5 + 160 * k]]);
+        assert.equal(computeFieldCoverage(field, [{ points: jump, widthM: 10 }]), 0);
+    });
+
+    it('záložní kód snese ruční opis a odmítne překlep v délce', () => {
+        const code = generateBackupCode();
+        assert.match(code, /^[0-9A-HJKMNP-TV-Z]{25}$/);
+        assert.equal(normalizeBackupCode(` ${formatBackupCode(code).toLowerCase()} `), code);
+        assert.equal(normalizeBackupCode('OIL00-00000-00000-00000-00000'), '0110000000000000000000000');
+        assert.equal(normalizeBackupCode(code.slice(1)), null);
+        assert.equal(normalizeBackupCode(null), null);
+    });
+
+    it('šifrování projde tam a zpět, jiný kód ani jiný kontext data neotevře', async () => {
+        const keys = await deriveVaultKeys(generateBackupCode());
+        const other = await deriveVaultKeys(generateBackupCode());
+        assert.match(keys.token, /^[0-9a-f]{64}$/);
+        assert.notEqual(keys.token, other.token);
+        const packed = await packJson({ nález: 'Ježek 01', lat: 48.8 });
+        const enc = await encryptBytes(keys, packed, 'snimek');
+        assert.deepEqual(await unpackJson(await decryptBytes(keys, enc, 'snimek')), { nález: 'Ježek 01', lat: 48.8 });
+        await assert.rejects(decryptBytes(other, enc, 'snimek'));
+        await assert.rejects(decryptBytes(keys, enc, 'meta'));
+        assert.equal(await photoVaultName(keys, 'a', 5), await photoVaultName(keys, 'a', 5));
+        assert.notEqual(await photoVaultName(keys, 'a', 5), await photoVaultName(other, 'a', 5));
+    });
+});

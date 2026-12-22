@@ -503,7 +503,7 @@ def test_t3_a1_a7_clustering_and_ortofoto_with_polygons_and_private_sites(sessio
     expect(page.locator("#map.leaflet-container")).to_be_visible()
     page.wait_for_timeout(250)
 
-    draw_btn = page.locator("#page-map").get_by_role("button", name=re.compile(r"Polygon|Nakreslit|Kreslit|Oblast", re.I)).first
+    draw_btn = locators.polygon_draw_button(page)
     expect(draw_btn).to_be_visible()
     draw_btn.click()
     box = page.locator("#map").bounding_box()

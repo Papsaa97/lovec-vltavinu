@@ -2,6 +2,7 @@
 // Kreslení, úprava vrcholů tažením a správa vlastních polygonů hledaných polí (Položka 24)
 
 import { closeModals, openModal, showAlert, showConfirm } from './dialogs.js';
+import { computeFieldCoverage, pointInRing } from './geo.js';
 import { computePolygonAreaM2, esc } from './io.js';
 import {
     byId,
@@ -42,6 +43,45 @@ export function formatPolygonArea(areaM2) {
         return `${(areaM2 / 10000).toFixed(2).replace('.', ',')} ha`;
     }
     return `${Math.round(areaM2).toLocaleString('cs-CZ')} m²`;
+}
+
+/** Šířka pásu, když ji u výpravy nikdo nenastavil. */
+const DEFAULT_SWATH_M = 3;
+
+/** @type {Map<number, { key: string, value: number }>} */
+const coverageCache = new Map();
+
+/**
+ * Kolik procent pole už mám prošlé (ze všech uložených výprav i té, která právě běží).
+ * @param {FieldPolygon} poly
+ * @returns {number} 0–100
+ */
+export function getPolygonCoveragePct(poly) {
+    const live = state.activeTrack && state.activeTrack.points.length > 1 ? state.activeTrack : null;
+    const key = [
+        poly.updatedAt,
+        state.mapPrefs.swathWidthM,
+        state.tracks.map((t) => t.id).join(','),
+        live ? `${live.id}:${live.points.length}` : ''
+    ].join('|');
+    const cached = coverageCache.get(poly.id);
+    if (cached?.key === key) return cached.value;
+
+    const fallback = state.mapPrefs.swathWidthM || DEFAULT_SWATH_M;
+    const walks = state.tracks.map((t) => ({ points: t.points, widthM: t.swathWidthM || fallback }));
+    if (live) walks.push({ points: live.points, widthM: fallback });
+    const value = Math.round(computeFieldCoverage(poly.points, walks) * 100);
+    coverageCache.set(poly.id, { key, value });
+    return value;
+}
+
+/**
+ * @param {number} lat
+ * @param {number} lng
+ * @returns {FieldPolygon | null}
+ */
+export function findPolygonAt(lat, lng) {
+    return state.polygons.find((p) => pointInRing(lat, lng, p.points)) || null;
 }
 
 /**
@@ -98,6 +138,7 @@ function updatePolygonDrawHud() {
     const hud = byId('polygon-draw-hud');
     const drawBtn = byId('btn-polygon-draw');
     const active = drawingActive || editingPolygonId !== null || selectedPolygonId !== null;
+    emit('polygons:drawing');
     if (hud) hud.classList.toggle('hidden', !active);
     if (drawBtn) drawBtn.classList.toggle('polygon-drawing', drawingActive || editingPolygonId !== null);
     if (!active) return;
@@ -116,7 +157,8 @@ function updatePolygonDrawHud() {
 
     if (infoEl) {
         const prefix = activePoly && editingPolygonId === null ? `${activePoly.name} · ` : '';
-        infoEl.textContent = `${prefix}${pts.length} bodů · ${formatPolygonArea(areaM2)}`;
+        const walked = activePoly && !drawingActive ? ` · prohledáno ${getPolygonCoveragePct(activePoly)} %` : '';
+        infoEl.textContent = `${prefix}${pts.length} bodů · ${formatPolygonArea(areaM2)}${walked}`;
     }
     if (finishBtn instanceof HTMLButtonElement) {
         const showSave = drawingActive || editingPolygonId !== null;

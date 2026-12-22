@@ -215,6 +215,75 @@ export function pointInPolygon(lat, lng, geometry, isGeoJsonLngLat = true) {
 }
 
 /**
+ * Jaká část pole je prošlá: pole se rozdělí na mřížku a počítají se buňky,
+ * jejichž střed leží v pásu kolem některé stopy.
+ * @param {[number, number][]} polygon vrcholy [lat, lng]
+ * @param {Array<{ points: TrackTuplePoint[], widthM: number }>} walks
+ * @returns {number} podíl 0–1
+ */
+export function computeFieldCoverage(polygon, walks) {
+    if (!Array.isArray(polygon) || polygon.length < 3 || !walks.length) return 0;
+    const lat0 = polygon[0][0];
+    const lng0 = polygon[0][1];
+    const mLat = 111320;
+    const mLng = 111320 * Math.cos((lat0 * Math.PI) / 180);
+    /** @param {ArrayLike<number>} p */
+    const toXY = (p) => [(p[1] - lng0) * mLng, (p[0] - lat0) * mLat];
+
+    const ring = polygon.map(toXY);
+    let minX = Infinity; let minY = Infinity; let maxX = -Infinity; let maxY = -Infinity;
+    for (const [x, y] of ring) {
+        minX = Math.min(minX, x); maxX = Math.max(maxX, x);
+        minY = Math.min(minY, y); maxY = Math.max(maxY, y);
+    }
+    const w = maxX - minX;
+    const h = maxY - minY;
+    if (!(w > 0) || !(h > 0)) return 0;
+    const cell = Math.max(0.5, Math.sqrt((w * h) / 60000));
+    const cols = Math.ceil(w / cell);
+    const rows = Math.ceil(h / cell);
+    const walked = new Uint8Array(cols * rows);
+
+    for (const { points, widthM } of walks) {
+        const half = widthM / 2;
+        for (let i = 1; i < points.length; i++) {
+            const [ax, ay] = toXY(points[i - 1]);
+            const [bx, by] = toXY(points[i]);
+            const dx = bx - ax;
+            const dy = by - ay;
+            const len2 = dx * dx + dy * dy;
+            // Delší skok je výpadek GPS nebo přejezd, ne prohledaný pruh.
+            if (len2 > 100 * 100) continue;
+            const c0 = Math.max(0, Math.floor((Math.min(ax, bx) - half - minX) / cell));
+            const c1 = Math.min(cols - 1, Math.floor((Math.max(ax, bx) + half - minX) / cell));
+            const r0 = Math.max(0, Math.floor((Math.min(ay, by) - half - minY) / cell));
+            const r1 = Math.min(rows - 1, Math.floor((Math.max(ay, by) + half - minY) / cell));
+            for (let r = r0; r <= r1; r++) {
+                const py = minY + (r + 0.5) * cell;
+                for (let c = c0; c <= c1; c++) {
+                    const px = minX + (c + 0.5) * cell;
+                    const t = len2 ? Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / len2)) : 0;
+                    const ex = px - (ax + t * dx);
+                    const ey = py - (ay + t * dy);
+                    if (ex * ex + ey * ey <= half * half) walked[r * cols + c] = 1;
+                }
+            }
+        }
+    }
+
+    let inside = 0;
+    let hit = 0;
+    for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+            if (!pointInRing(minX + (c + 0.5) * cell, minY + (r + 0.5) * cell, ring)) continue;
+            inside++;
+            hit += walked[r * cols + c];
+        }
+    }
+    return inside ? hit / inside : 0;
+}
+
+/**
  * @param {number} lat
  * @param {number} lng
  * @param {number} [digits]

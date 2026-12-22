@@ -47,9 +47,7 @@ def test_t2_a7_polygon_less_than_3_vertices_validation(session: TestSession) -> 
     expect(page.locator("#map.leaflet-container")).to_be_visible()
     page.wait_for_timeout(200)
 
-    draw_btn = page.locator("#page-map").get_by_role(
-        "button", name=re.compile(r"Polygon|Nakreslit|Kreslit|Oblast", re.I)
-    ).first
+    draw_btn = locators.polygon_draw_button(page)
     expect(draw_btn).to_be_visible()
     draw_btn.click()
 
