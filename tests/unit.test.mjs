@@ -41,6 +41,8 @@ import {
     sanitizeSiteMetaMap,
     sanitizeTrack
 } from '../js/io.js';
+import { GET as googleGet, POST as googlePost, seal, unseal } from '../api/google.js';
+import { expiredSnapshots } from '../js/google.js';
 import { sanitizePosition, sanitizeSharedTrack } from '../js/group.js';
 import { consentStatus, sanitizeConsent, scorePlace } from '../js/fields.js';
 import { buildFieldPlan, createGuide, isRowDone, locateOnRow, longestEdgeAngle, markWalked, nextRow, seedWalked, stepGuide } from '../js/rows.js';
@@ -1288,5 +1290,75 @@ describe('v6 Společná výprava (js/group.js, js/vault.js)', () => {
         assert.equal(p.acc, 0);
         assert.equal(sanitizePosition({ lat: null, lng: null }).hasPos, false);
         assert.equal(sanitizePosition({ lat: 'NaN', lng: 500 }).hasPos, false);
+    });
+});
+
+describe('Přihlášení přes Google (api/google.js, js/google.js)', () => {
+    const origin = 'https://lovec-vltavinu-ten.vercel.app';
+    const realFetch = globalThis.fetch;
+    const verifier = 'v'.repeat(64);
+    /** @param {any} body @param {string} [from] */
+    const post = (body, from = origin) => googlePost(new Request(`${origin}/api/google`, { method: 'POST', headers: { origin: from }, body: JSON.stringify(body) }));
+    /** @type {URLSearchParams[]} */
+    let asked = [];
+    /** @param {number} status @param {any} body */
+    const google = (status, body) => {
+        asked = [];
+        globalThis.fetch = /** @type {any} */ (async (/** @type {string} */ _url, /** @type {any} */ init) => {
+            asked.push(init.body);
+            return new Response(JSON.stringify(body), { status });
+        });
+    };
+    const drive = 'openid https://www.googleapis.com/auth/drive.file';
+    const idToken = `x.${Buffer.from(JSON.stringify({ email: 'a@b.cz' })).toString('base64url')}.y`;
+    const setup = () => { process.env.GOOGLE_CLIENT_ID = 'klient'; process.env.GOOGLE_CLIENT_SECRET = 'tajne'; };
+    const cleanup = () => { globalThis.fetch = realFetch; delete process.env.GOOGLE_CLIENT_ID; delete process.env.GOOGLE_CLIENT_SECRET; };
+
+    it('bez nastavení se přihlášení nenabízí a tajný klíč se nikdy nevrací', async () => {
+        cleanup();
+        assert.deepEqual(await googleGet(new Request(origin)).json(), { klient: '' });
+        assert.equal((await post({ akce: 'obnovit', pecet: 'x' })).status, 503);
+        setup();
+        assert.deepEqual(await googleGet(new Request(origin)).json(), { klient: 'klient' });
+        cleanup();
+    });
+
+    it('vymění kód, trvalý token vrátí jen zapečetěný a umí ho obnovit', async () => {
+        setup();
+        google(200, { access_token: 'A1', expires_in: 3600, refresh_token: 'TRVALY', scope: drive, id_token: idToken });
+        const res = await post({ akce: 'prihlasit', kod: 'K', overeni: verifier });
+        const text = await res.text();
+        assert.equal(res.headers.get('access-control-allow-origin'), origin);
+        assert.ok(!text.includes('TRVALY') && !text.includes('tajne'));
+        const out = JSON.parse(text);
+        assert.equal(out.email, 'a@b.cz');
+        assert.equal(asked[0].get('code_verifier'), verifier);
+        google(200, { access_token: 'A2', expires_in: 3600 });
+        assert.equal((await (await post({ akce: 'obnovit', pecet: out.pecet })).json()).pristup, 'A2');
+        assert.equal(asked[0].get('refresh_token'), 'TRVALY');
+        cleanup();
+    });
+
+    it('odmítne cizí web, chybějící přístup k Disku, padělanou pečeť i zrušený přístup', async () => {
+        setup();
+        google(200, { access_token: 'A', expires_in: 1, refresh_token: 'R', scope: 'openid', id_token: idToken });
+        assert.equal((await post({ akce: 'prihlasit', kod: 'K', overeni: verifier }, 'https://zly.example')).status, 403);
+        assert.equal(asked.length, 0);
+        assert.equal((await post({ akce: 'prihlasit', kod: 'K', overeni: verifier })).status, 403);
+        assert.equal((await post({ akce: 'prihlasit', kod: 'K', overeni: 'kratke' })).status, 400);
+        assert.equal((await post({ akce: 'obnovit', pecet: 'AAAA' })).status, 401);
+        assert.equal((await post({ akce: 'obnovit', pecet: seal('R', 'jiny') })).status, 401);
+        assert.equal(unseal(seal('R', 'tajne'), 'tajne'), 'R');
+        google(400, { error: 'invalid_grant' });
+        assert.equal((await post({ akce: 'obnovit', pecet: seal('R', 'tajne') })).status, 401);
+        cleanup();
+    });
+
+    it('na Disku zůstane posledních deset verzí a jedna za každý den', () => {
+        const snaps = Array.from({ length: 60 }, (_, i) => ({ id: String(i), name: '', createdTime: new Date(2026, 5, 30 - Math.floor(i / 6), 20 - (i % 6)).toISOString() }));
+        const gone = new Set(expiredSnapshots(snaps).map((s) => s.id));
+        const kept = snaps.filter((s) => !gone.has(s.id));
+        assert.equal(kept.length, 10 + 8);
+        assert.ok(kept.some((s) => s.id === '54'));
     });
 });

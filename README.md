@@ -60,7 +60,7 @@ Aplikace funguje přímo jako statický web na HTTPS / GitHub Pages (100 % offli
 ### 5. Soukromí, zámek aplikace & terénní ergonomie
 - **Soukromý režim:** okamžité skrytí všech soukromých lokalit, nálezů, tras, polygonů, statistik i heatmapy jedním tlačítkem.
 - **Zámek PIN + Biometrie:** hashování PIN kódu pomocí **PBKDF2-SHA256** se solí (bez uložení hesla v plaintextu), exponenciální zpomalení po chybných pokusech a **WebAuthn** (otisk / FaceID / platform authenticator).
-- **Cloud & WebDAV:** volitelná synchronizace `.zip` archivu přes **WebDAV** (`PUT`/`GET`) a nativní sdílení.
+- **Záloha na Google Disk nebo bez účtu:** přihlášení přes Google ([`docs/GOOGLE.md`](docs/GOOGLE.md)), šifrovaná záloha s kódem ([`docs/ZALOHA.md`](docs/ZALOHA.md)) a poslání `.zip` jako souboru.
 - **4 motivy vzhledu + přístupnost:** *Systém*, *Světlý*, *Tmavý* a vysoce kontrastní **Přímé slunce** pro čitelnost na poli; vlastní neblokující modály s focus-trapem (0 nativních `alert`/`confirm`), **5s Undo `[Zpět]`** u destruktivních akcí a plná klávesová navigace.
 
 ---
@@ -82,11 +82,11 @@ Poté otevřete <http://localhost:8000>.
 ```bash
 npm ci                       # instalace Tailwind CLI, TypeScriptu a dev závislostí
 npm run build:css            # kompilace assets/styles.css z assets/tailwind.input.css
-npm run check                # node --check modulů + tsc kontrola (app i sw.js) + 50 unit testů
+npm run check                # node --check modulů + tsc kontrola (app i sw.js) + 54 unit testů
 npm run prepare:native       # příprava statického balíčku www/ pro Capacitor (Android / iOS)
 python3 tests/e2e.spec.py    # základní Playwright E2E smoke test
 PYTHONDONTWRITEBYTECODE=1 python3 tests/e2e_comprehensive/run_suite.py --tier all --workers 4
-                             # kompletní sada E2E testů napříč úrovněmi Tier 1–5 (157 testů)
+                             # kompletní sada E2E testů napříč úrovněmi Tier 1–5 (159 testů)
 ```
 
 ---
@@ -97,7 +97,7 @@ PYTHONDONTWRITEBYTECODE=1 python3 tests/e2e_comprehensive/run_suite.py --tier al
 | --- | --- |
 | `index.html` | Aplikační kostra (Domů, Mapa, Databáze, Zápisník, bottom-sheet modály, Lightbox, Zámek) |
 | `assets/` | Zdrojový `tailwind.input.css`, kompilovaný `styles.css`, lokální fonty `.woff2` a offline `aopk-protected.json.gz` |
-| `js/` | Modulární ES architektura s `@ts-check`: `data.js`, `geo.js`, `weather.js`, `tiles.js`, `storage.js`, `io.js`, `haptics.js`, `state.js`, `dialogs.js`, `aopk.js`, `cluster.js`, `compass.js`, `map.js`, `tracker.js`, `heatmap.js`, `polygons.js`, `sites.js`, `card.js`, `zip.js`, `cloud.js`, `vault.js`, `autobackup.js`, `crosshair.js`, `parking.js`, `fields.js`, `rows.js`, `fieldsheet.js`, `rowguide.js`, `quickphoto.js`, `places.js`, `group.js`, `intro.js`, `lock.js`, `logbook.js`, `stats.js`, `lightbox.js`, `app.js` |
+| `js/` | Modulární ES architektura s `@ts-check`: `data.js`, `geo.js`, `weather.js`, `tiles.js`, `storage.js`, `io.js`, `haptics.js`, `state.js`, `dialogs.js`, `aopk.js`, `cluster.js`, `compass.js`, `map.js`, `tracker.js`, `heatmap.js`, `polygons.js`, `sites.js`, `card.js`, `zip.js`, `cloud.js`, `vault.js`, `google.js`, `autobackup.js`, `crosshair.js`, `parking.js`, `fields.js`, `rows.js`, `fieldsheet.js`, `rowguide.js`, `quickphoto.js`, `places.js`, `group.js`, `intro.js`, `lock.js`, `logbook.js`, `stats.js`, `lightbox.js`, `app.js` |
 | `supabase/` | Server automatické zálohy a společné výpravy (migrace a Edge Functions) |
 | `api/udrzba.js` | Denní dotaz na server zálohy, aby ho Supabase neuspal, a úklid prošlých výprav (Vercel Cron) |
 | `vercel.json` | Nasazení na Vercel (výstup `www/`) |

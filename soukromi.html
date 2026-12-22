@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Zásady soukromí – Lovec Vltavínů</title>
+    <meta name="description" content="Jaká data appka Lovec Vltavínů používá, kde jsou uložená a jak je smazat.">
+    <link rel="icon" href="icons/icon.svg">
+    <style>
+        body { font: 1.05rem/1.6 system-ui, sans-serif; color: #182620; background: #f6faf7; margin: 0; }
+        main { max-width: 42rem; margin: 0 auto; padding: 2rem 1.25rem 4rem; }
+        h1 { font-size: 1.8rem; line-height: 1.2; }
+        h2 { font-size: 1.2rem; margin-top: 2rem; }
+        a { color: #166534; }
+        @media (prefers-color-scheme: dark) { body { color: #e7efea; background: #111b17; } a { color: #86efac; } }
+    </style>
+</head>
+<body>
+<main>
+    <p><a href="./">← Zpět do appky</a></p>
+    <h1>Zásady soukromí</h1>
+    <p>Lovec Vltavínů je appka pro hledače vltavínů: mapa nalezišť, záznam výprav a zápisník nálezů. Neobsahuje reklamy ani měření návštěvnosti a nikomu data neprodává.</p>
+
+    <h2>Co zůstává v telefonu</h2>
+    <p>Nálezy, fotky, výpravy, pole i nastavení se ukládají do prohlížeče v telefonu. Bez zapnuté zálohy se nikam neposílají.</p>
+
+    <h2>Přihlášení přes Google a Google Disk</h2>
+    <p>Přihlášení je dobrovolné. Když ho použijete, appka dostane:</p>
+    <ul>
+        <li><strong>e-mail vašeho účtu</strong>, aby v nastavení ukázala, kam se zálohuje,</li>
+        <li><strong>přístup k souborům, které si na Disku sama vytvoří</strong>. Jiné soubory na Disku nevidí a otevřít je nemůže.</li>
+    </ul>
+    <p>Záloha (nálezy, fotky, výpravy, pole a vlastní místa) jde z telefonu přímo na váš Disk do složky „Lovec Vltavínů – záloha“. Náš server ji nevidí. Pomáhá jen s přihlášením: vymění přihlašovací kód za přístup a přístup obnovuje. Žádný e-mail ani přístupový klíč si přitom neukládá, zapečetěný klíč zůstává v telefonu.</p>
+    <p>Data získaná od Googlu používá appka jen k záloze a obnově. Nepředává je nikomu dalšímu, nepoužívá je k reklamě ani k trénování umělé inteligence a nikdo je nečte. Použití údajů z rozhraní Google se řídí <a href="https://developers.google.com/terms/api-services-user-data-policy">zásadami Google API Services User Data Policy</a> včetně požadavků na omezené použití (Limited Use).</p>
+    <p><strong>Jak to zrušit:</strong> v Nastavení appky se odhlásíte nebo zálohu smažete z Disku. Přístup úplně zrušíte na <a href="https://myaccount.google.com/connections">stránce propojených aplikací Google</a>.</p>
+
+    <h2>Záloha bez účtu</h2>
+    <p>Data se zašifrují v telefonu klíčem ze záložního kódu a uloží na server (Supabase, Irsko). Bez kódu je nikdo nepřečte. Kvůli ochraně před zneužitím se ukládá nevratný otisk IP adresy. Zálohu smažete v Nastavení.</p>
+
+    <h2>Společná výprava</h2>
+    <p>Jméno, poloha a stopa se šifrují v telefonu a vidí je jen lidé se stejným kódem. Po ukončení sdílení se smažou hned, jinak nejpozději zhruba do dvou dnů.</p>
+
+    <h2>Mapy a počasí</h2>
+    <p>Mapové podklady a předpověď stahuje telefon přímo od poskytovatelů (například OpenStreetMap, ČÚZK, AOPK, Open-Meteo). Ti při tom vidí vaši IP adresu a místo, na které se díváte.</p>
+
+    <h2>Kontakt</h2>
+    <p>Appku provozuje autor projektu Papsaa97. S dotazem nebo žádostí o smazání dat se ozvěte na <a href="https://github.com/Papsaa97/lovec-vltavinu/issues">stránce projektu</a>.</p>
+    <p>Platí od 22. prosince 2026.</p>
+</main>
+</body>
+</html>

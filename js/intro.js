@@ -13,7 +13,7 @@ let sizeChecked = false;
 function steps() {
     return [
         { id: 'size', title: 'Zvolte velikost tlačítek', hint: 'Do rukavic jsou i extra velká.', done: sizeChecked },
-        { id: 'backup', title: 'Zapněte zálohu', hint: 'Bez registrace, stačí schovat kód.', done: isAutoBackupEnabled() },
+        { id: 'backup', title: 'Zapněte zálohu', hint: 'Přes Google, nebo bez účtu.', done: isAutoBackupEnabled() },
         { id: 'offline', title: 'Stáhněte si mapu', hint: 'Na poli bývá slabý signál.', done: state.offlineRegions.length > 0 },
         { id: 'field', title: 'Obkreslete si pole', hint: 'Appka vás po něm povede po řádcích.', done: state.polygons.length > 0 },
         { id: 'find', title: 'Vyfoťte první nález', hint: 'Místo a čas se uloží samy.', done: state.finds.length > 0 }

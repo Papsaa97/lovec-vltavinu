@@ -471,7 +471,8 @@ def test_t1_a5_remove_and_reorder_gallery_photo_on_edit(session: TestSession) ->
 
     # Delete the 2nd photo slot
     remove_btns = dlg.get_by_role("button", name=re.compile(r"Odebrat|Smazat fotku|Odstranit", re.I))
-    assert remove_btns.count() >= 2, f"Expected per-photo delete buttons, found {remove_btns.count()}"
+    # Uložené fotky se do formuláře načítají až po otevření.
+    expect(remove_btns).to_have_count(3)
     remove_btns.nth(1).click()
 
     # Reorder remaining 2nd photo to become primary (promote / move up / set primary)

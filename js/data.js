@@ -38,9 +38,19 @@ export const STORAGE_PARKING = "vltavinParking_v1";
 export const STORAGE_ROW_GUIDE = "vltavinRowGuide_v1";
 export const STORAGE_GROUP = "vltavinGroup_v1";
 export const STORAGE_INTRO = "vltavinIntro_v1";
+export const STORAGE_GOOGLE = "vltavinGoogle_v1";
 /** Server automatické zálohy (viz supabase/functions/lovec-zaloha). Přijímá jen data zašifrovaná v telefonu. */
 export const BACKUP_ENDPOINT = "https://fmqwugvrnaxedqnyxipc.supabase.co/functions/v1/lovec-zaloha";
 export const GROUP_ENDPOINT = "https://fmqwugvrnaxedqnyxipc.supabase.co/functions/v1/lovec-vyprava";
+
+/** Adresy, na kterých appka běží a smí se přihlašovat. Klíč jde v přihlášení jako první písmeno stavu. */
+export const GOOGLE_APPS = {
+    v: "https://lovec-vltavinu-ten.vercel.app/",
+    p: "https://papsaa97.github.io/lovec-vltavinu/"
+};
+export const GOOGLE_ENDPOINT = "https://lovec-vltavinu-ten.vercel.app/api/google";
+/** Google vrací vždycky sem, stránka pak pošle člověka zpátky na adresu, ze které přišel. */
+export const GOOGLE_REDIRECT = "https://lovec-vltavinu-ten.vercel.app/google.html";
 export const TILE_CACHE_NAME = "lovec-vltavinu-tiles-v1";
 
 /** @type {MapPrefs} */
