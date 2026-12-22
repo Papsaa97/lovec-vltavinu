@@ -508,6 +508,7 @@ export function cleanupActiveTrack() {
     state.activeTrack = null;
     liveFieldNote = '';
     liveFieldAt = 0;
+    emit('track:ended');
     clearAopkTrackWarning();
     releaseWakeLock();
     refreshSwathLayers();
@@ -542,7 +543,7 @@ function buildTrackRecordFromState(track, durationSec) {
         findsCount: linkedFinds,
         visibleOnMap: true,
         source: 'gps',
-        swathWidthM: state.mapPrefs?.swathWidthM ?? 0,
+        swathWidthM: track.swathWidthM || (state.mapPrefs?.swathWidthM ?? 0),
         points: pts
     };
 }
@@ -644,7 +645,8 @@ export async function recoverDraftContinue() {
         lastResumeMs: Date.now(),
         paused: false,
         points: draft.points.slice(),
-        distanceM: draft.distanceM
+        distanceM: draft.distanceM,
+        ...(draft.swathWidthM ? { swathWidthM: draft.swathWidthM } : {})
     };
 
     renderActiveTrackPolyline();
@@ -654,6 +656,7 @@ export async function recoverDraftContinue() {
     state.activeTrackTimer = window.setInterval(updateTrackHud, 1000);
     updateTrackHud();
     toast(`Výprava obnovena (${draft.points.length} b.).`);
+    callAction('rows:resume');
 }
 
 /**
@@ -888,6 +891,8 @@ export function initTracker() {
     registerAction('tracker:locateUser', locateUser);
     registerAction('tracker:checkRecovery', checkTrackRecoveryOnStartup);
     registerAction('tracker:quickPin', quickPinFind);
+    registerAction('tracker:start', startTrackRecording);
+    registerAction('tracker:pauseResume', pauseResumeTrack);
     on('tracks:changed', refreshSavedTrackLayers);
     on('mapPrefs:changed', refreshSavedTrackLayers);
     on('appSettings:changed', refreshSavedTrackLayers);

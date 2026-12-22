@@ -133,6 +133,8 @@ import { initAutoBackup, isAutoBackupEnabled, renderAutoBackupUi, startAutoBacku
 import { initCloud, syncCloudInputsFromSettings } from './cloud.js';
 import { initCrosshair, syncCrosshair } from './crosshair.js';
 import { initParking, renderParking } from './parking.js';
+import { initFieldSheet } from './fieldsheet.js';
+import { initRowGuide } from './rowguide.js';
 import { initAppLock, renderLockSettingsUi } from './lock.js';
 
 // --- NASTAVENÍ APLIKACE & SOUKROMÝ REŽIM ---
@@ -633,7 +635,8 @@ function bindEvents() {
         if (polyActionEl instanceof HTMLElement && polyActionEl.dataset.polygonAction) {
             const polyId = Number(polyActionEl.dataset.id);
             const pa = polyActionEl.dataset.polygonAction;
-            if (pa === 'zoom') zoomToPolygon(polyId);
+            if (pa === 'detail') callAction('field:open', polyId);
+            else if (pa === 'zoom') zoomToPolygon(polyId);
             else if (pa === 'toggle-vis') void togglePolygonVisibility(polyId);
             else if (pa === 'delete') void deletePolygon(polyId);
             return;
@@ -800,6 +803,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     initCloud();
     initCrosshair();
     initParking();
+    initRowGuide();
+    initFieldSheet();
     initAutoBackup();
 
     on('finds:changed', updateHomeSummary);

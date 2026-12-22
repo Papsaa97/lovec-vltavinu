@@ -24,11 +24,11 @@ import {
 import {
     esc,
     generateSiteSlug,
-    normalizeFieldStatus,
     normalizeSearchText,
     sanitizeSite,
     sanitizeSiteMetaMap
 } from './io.js';
+import { FIELD_STATUS_LABELS, consentStatus, normalizeFieldStatus } from './fields.js';
 import { computeCoverageInBackground, formatPolygonArea } from './polygons.js';
 import { readJSON, safeSetItem } from './storage.js';
 import { fetchSiteWeather, formatWeatherCacheBadgeDate } from './weather.js';
@@ -531,17 +531,6 @@ async function loadGeologyForSiteModal(lat, lng) {
 }
 
 let sitesTab = 'public';
-
-/** @type {Record<string, string>} */
-const FIELD_STATUS_LABELS = {
-    '': 'Neurčeno',
-    zorano: 'Zoráno (ideální)',
-    strniste: 'Strniště',
-    kukurice: 'Kukuřice',
-    repka: 'Řepka / vysoký porost',
-    zatravneno: 'Zatravněno / les',
-    zastaveno: 'Zastavěno / nedostupné'
-};
 
 /**
  * @param {'public' | 'private' | string} tab
@@ -1120,14 +1109,17 @@ function renderPolygonsListSection() {
             const visCls = poly.visibleOnMap !== false
                 ? 'text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/50'
                 : 'text-gray-500 bg-gray-100 dark:bg-gray-800';
+            const consent = consentStatus(poly.consent);
             return `
-            <div class="surface-card p-3 rounded-xl flex justify-between items-center gap-2">
-                <div class="min-w-0">
-                    <div class="font-bold text-sm text-gray-800 dark:text-white truncate">${esc(poly.name)}</div>
-                    <div class="text-xs text-gray-500 dark:text-gray-400 tabular-nums">${esc(poly.category || 'Pole')} · <strong>${formatPolygonArea(poly.areaM2)}</strong> · ${poly.points.length} bodů</div>
-                    <div class="coverage-row" data-coverage-id="${poly.id}"><span class="coverage-track"><span class="coverage-fill" style="width:0%"></span></span><span class="coverage-text tabular-nums">Počítám…</span></div>
-                </div>
-                <div class="flex items-center gap-1.5 shrink-0">
+            <div class="surface-card p-3 rounded-xl">
+                <button type="button" data-polygon-action="detail" data-id="${poly.id}" class="field-card-main">
+                    <span class="font-bold text-base text-gray-800 dark:text-white">${esc(poly.name)}</span>
+                    <span class="text-xs text-gray-500 dark:text-gray-400 tabular-nums">${esc(poly.category || 'Pole')} · <strong>${formatPolygonArea(poly.areaM2)}</strong>${poly.fieldStatus ? ` · ${esc(FIELD_STATUS_LABELS[poly.fieldStatus])}` : ''}</span>
+                    <span class="consent-badge" data-state="${consent.state}">${esc(consent.label)}</span>
+                    <span class="coverage-row" data-coverage-id="${poly.id}"><span class="coverage-track"><span class="coverage-fill" style="width:0%"></span></span><span class="coverage-text tabular-nums">Počítám…</span></span>
+                </button>
+                <div class="flex items-center gap-1.5 mt-2">
+                    <button type="button" data-polygon-action="detail" data-id="${poly.id}" class="flex-1 rounded-lg bg-emerald-600 text-white font-bold text-xs px-3">Detail a řádky</button>
                     <button type="button" data-polygon-action="toggle-vis" data-id="${poly.id}" class="${visCls} w-8 h-8 rounded-lg flex items-center justify-center" aria-label="Zobrazit nebo skrýt polygon">${iconSvg(visIcon)}</button>
                     <button type="button" data-polygon-action="zoom" data-id="${poly.id}" class="text-sky-600 dark:text-sky-400 bg-sky-50 dark:bg-sky-950/40 w-8 h-8 rounded-lg flex items-center justify-center" aria-label="Ukázat polygon na mapě">${iconSvg('map-pin')}</button>
                     <button type="button" data-polygon-action="delete" data-id="${poly.id}" class="text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-950/40 w-8 h-8 rounded-lg flex items-center justify-center" aria-label="Smazat polygon">${iconSvg('trash')}</button>

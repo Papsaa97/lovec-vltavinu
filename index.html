@@ -882,6 +882,102 @@
         </div>
     </div>
 
+    <!-- === MODAL: DETAIL POLE === -->
+    <div id="field-modal" class="custom-modal" role="dialog" aria-modal="true" aria-labelledby="field-title">
+        <div class="modal-box">
+            <div class="flex justify-between items-start gap-2 mb-3">
+                <div class="min-w-0">
+                    <h3 id="field-title" class="text-xl font-bold text-gray-800 dark:text-white break-words"></h3>
+                    <p id="field-facts" class="text-sm text-gray-500 dark:text-gray-400 tabular-nums"></p>
+                    <span id="field-consent-badge" class="consent-badge mt-1"></span>
+                </div>
+                <button type="button" data-action="close-modals" class="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 p-1" aria-label="Zavřít">
+                    <svg class="icon w-5 h-5" aria-hidden="true"><use href="icons/sprite.svg#x"></use></svg>
+                </button>
+            </div>
+
+            <section class="surface-card p-3 rounded-xl space-y-3 mb-3" aria-labelledby="field-rows-title">
+                <h4 id="field-rows-title" class="font-bold text-base text-gray-800 dark:text-white">Navádění po řádcích</h4>
+                <div class="grid grid-cols-2 gap-2">
+                    <div>
+                        <label for="field-row-spacing" class="field-label">Rozestup řádků</label>
+                        <select id="field-row-spacing" class="field-input">
+                            <option value="2">2 metry</option>
+                            <option value="3">3 metry</option>
+                            <option value="4">4 metry</option>
+                            <option value="5">5 metrů</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label for="field-row-direction" class="field-label">Směr chůze</label>
+                        <select id="field-row-direction" class="field-input">
+                            <option value="along">Podél pole</option>
+                            <option value="across">Napříč polem</option>
+                        </select>
+                    </div>
+                </div>
+                <p id="field-rows-estimate" class="text-sm text-gray-600 dark:text-gray-300 tabular-nums"></p>
+                <label class="check-row"><input type="checkbox" id="field-row-history" checked><span>Navázat na dřívější výpravy</span></label>
+                <label class="check-row"><input type="checkbox" id="field-row-sound"><span>Upozornit i zvukem</span></label>
+                <button type="button" id="btn-field-guide" data-action="field-guide" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl shadow">Vést po řádcích</button>
+                <p class="text-xs text-gray-500 dark:text-gray-400 leading-snug">Zapne i záznam výpravy. GPS v telefonu se plete o 3 až 5 metrů, takže řádky berte jako vodítko.</p>
+            </section>
+
+            <section class="surface-card p-3 rounded-xl space-y-3 mb-3" aria-labelledby="field-consent-title">
+                <h4 id="field-consent-title" class="font-bold text-base text-gray-800 dark:text-white">Souhlas majitele</h4>
+                <label class="check-row"><input type="checkbox" id="field-consent-granted"><span>Mám souhlas ke vstupu</span></label>
+                <div>
+                    <label for="field-consent-owner" class="field-label">Majitel nebo nájemce</label>
+                    <input type="text" id="field-consent-owner" class="field-input" maxlength="80" autocomplete="off">
+                </div>
+                <div class="grid grid-cols-2 gap-2">
+                    <div>
+                        <label for="field-consent-contact" class="field-label">Kontakt</label>
+                        <input type="text" id="field-consent-contact" class="field-input" maxlength="80" autocomplete="off">
+                    </div>
+                    <div>
+                        <label for="field-consent-until" class="field-label">Platí do</label>
+                        <input type="date" id="field-consent-until" class="field-input">
+                    </div>
+                </div>
+                <div>
+                    <label for="field-consent-note" class="field-label">Poznámka</label>
+                    <textarea id="field-consent-note" class="field-input" rows="2" maxlength="300" placeholder="např. jen po sklizni"></textarea>
+                </div>
+            </section>
+
+            <section class="surface-card p-3 rounded-xl space-y-3 mb-3" aria-labelledby="field-data-title">
+                <h4 id="field-data-title" class="font-bold text-base text-gray-800 dark:text-white">Údaje o poli</h4>
+                <div>
+                    <label for="field-name" class="field-label">Název</label>
+                    <input type="text" id="field-name" class="field-input" maxlength="80" autocomplete="off">
+                </div>
+                <div class="grid grid-cols-2 gap-2">
+                    <div>
+                        <label for="field-status" class="field-label">Stav pole</label>
+                        <select id="field-status" class="field-input"></select>
+                    </div>
+                    <div>
+                        <label for="field-category" class="field-label">Kategorie</label>
+                        <select id="field-category" class="field-input">
+                            <option value="Oblíbené pole">Oblíbené pole</option>
+                            <option value="Nový průzkum">Nový průzkum</option>
+                            <option value="Oseto / sklizeno">Oseto / sklizeno</option>
+                            <option value="Přírodní rezervace / zákaz">Přírodní rezervace / zákaz</option>
+                        </select>
+                    </div>
+                </div>
+            </section>
+
+            <button type="button" id="btn-field-save" data-action="field-save" class="w-full mb-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl shadow">Uložit změny</button>
+            <div class="grid grid-cols-3 gap-2 text-sm">
+                <button type="button" id="btn-field-show" data-action="field-show" class="bg-gray-100 dark:bg-gray-800 text-gray-800 dark:text-gray-100 font-bold rounded-xl">Na mapě</button>
+                <button type="button" id="btn-field-edit" data-action="field-edit" class="bg-gray-100 dark:bg-gray-800 text-gray-800 dark:text-gray-100 font-bold rounded-xl">Obrys</button>
+                <button type="button" id="btn-field-delete" data-action="field-delete" class="bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-300 font-bold rounded-xl">Smazat</button>
+            </div>
+        </div>
+    </div>
+
     <!-- === MODAL: EXPORT CSV (EXCEL) === -->
     <div id="csv-export-modal" class="custom-modal" role="dialog" aria-modal="true" aria-labelledby="csv-export-title">
         <div class="modal-box">
@@ -1370,8 +1466,20 @@
             <span id="polygon-draw-info" class="text-xs font-bold tabular-nums mr-1">0 bodů · 0 m²</span>
             <button type="button" id="btn-polygon-undo-vertex" data-action="polygon-undo-vertex" class="px-2.5 py-1 rounded-lg bg-gray-100 dark:bg-gray-800 text-xs font-bold text-gray-700 dark:text-gray-200">Zpět bod</button>
             <button type="button" id="btn-polygon-finish" data-action="polygon-finish" class="px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-xs font-bold shadow-sm">Dokončit</button>
+            <button type="button" id="btn-polygon-detail" data-action="polygon-detail" class="hidden px-2.5 py-1 rounded-lg bg-emerald-700 text-white text-xs font-bold shadow-sm">Detail pole</button>
             <button type="button" id="btn-polygon-delete" data-action="polygon-delete" class="hidden px-2.5 py-1 rounded-lg bg-red-600 text-white text-xs font-bold shadow-sm">Smazat polygon</button>
             <button type="button" id="btn-polygon-cancel" data-action="polygon-cancel" class="px-2.5 py-1 rounded-lg bg-gray-200 dark:bg-gray-700 text-xs font-bold text-gray-700 dark:text-gray-200">Zrušit</button>
+        </div>
+
+        <div id="row-hud" class="row-hud hidden" role="group" aria-label="Navádění po řádcích">
+            <button type="button" data-action="row-guide-detail" class="row-hud-text" aria-label="Nastavení řádků">
+                <span class="row-hud-arrow"><svg class="icon" aria-hidden="true"><use href="icons/sprite.svg#arrow-up"></use></svg></span>
+                <span class="min-w-0">
+                    <span id="row-hud-main" class="row-hud-main tabular-nums"></span>
+                    <span id="row-hud-sub" class="row-hud-sub tabular-nums"></span>
+                </span>
+            </button>
+            <button type="button" id="btn-row-guide-stop" data-action="row-guide-stop" class="row-hud-stop">Konec</button>
         </div>
 
         <div id="crosshair" class="map-crosshair">

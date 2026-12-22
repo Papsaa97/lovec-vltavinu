@@ -2,6 +2,7 @@
 // Bezpečná sanitizace, validace, zpětně kompatibilní import záloh a export JSON / GPX (nálezy + trasy)
 
 import { SITE_TYPES } from './data.js';
+import { normalizeFieldStatus, sanitizeFieldExtras } from './fields.js';
 import { MAX_SWATH_M, computeTrackDistance, isValidCoord, limitVertices } from './geo.js';
 
 const SAFE_DATA_IMAGE_RE = /^data:image\/(jpeg|jpg|png|webp);base64,([A-Za-z0-9+/=\s]+)$/i;
@@ -796,19 +797,9 @@ export function sanitizePolygon(raw, fallbackId = Date.now()) {
         areaM2,
         visibleOnMap: raw.visibleOnMap !== false,
         createdAt,
-        updatedAt
+        updatedAt,
+        ...sanitizeFieldExtras(raw)
     };
-}
-
-const VALID_FIELD_STATUSES = new Set(['', 'zorano', 'strniste', 'kukurice', 'repka', 'zatravneno', 'zastaveno']);
-
-/**
- * @param {any} rawStatus
- * @returns {SiteFieldStatus}
- */
-export function normalizeFieldStatus(rawStatus) {
-    const s = String(rawStatus ?? '').trim().toLowerCase();
-    return /** @type {SiteFieldStatus} */ (VALID_FIELD_STATUSES.has(s) ? s : '');
 }
 
 /**

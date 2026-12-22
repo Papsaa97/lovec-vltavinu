@@ -142,6 +142,8 @@ declare global {
         paused: boolean;
         points: TrackTuplePoint[];
         distanceM: number;
+        /** Šířka záběru zvolená pro tuhle výpravu (navádění po řádcích). */
+        swathWidthM?: number;
     }
 
     interface TrackDraft extends ActiveTrackState {
@@ -237,7 +239,32 @@ declare global {
         swathWidthM: 0 | 3 | 4;
     }
 
+    /** Souhlas majitele se vstupem na pole. */
+    interface FieldConsent {
+        granted: boolean;
+        owner: string;
+        contact: string;
+        /** YYYY-MM-DD nebo prázdné = bez omezení */
+        until: string;
+        note: string;
+    }
+
+    interface PlaceFacts {
+        kind: 'field' | 'private' | 'public';
+        ref: number;
+        name: string;
+        lat: number;
+        lng: number;
+        status: string;
+        rating: number;
+        findsCount: number;
+        lastVisitAt: number;
+        consentState?: string;
+    }
+
     interface FieldPolygon {
+        consent?: FieldConsent;
+        fieldStatus?: SiteFieldStatus;
         id: number;
         name: string;
         category: string;

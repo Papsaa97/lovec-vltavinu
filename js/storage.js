@@ -1,6 +1,7 @@
 // @ts-check
 // Správa úložiště: IndexedDB v3 (fotky, trasy, koncepty, polygony, offline oblasti) + localStorage metadata
 
+import { sanitizeFieldExtras } from './fields.js';
 import { STORAGE_OFFLINE_REGIONS, STORAGE_POLYGONS, STORAGE_TRACK_DRAFT, STORAGE_TRACKS, TILE_CACHE_NAME } from './data.js';
 import { computePolygonAreaM2, dataUrlToBlob, isSafeImageDataUrl, sanitizeTrack } from './io.js';
 
@@ -409,7 +410,8 @@ export function sanitizeTrackDraft(raw) {
         paused: Boolean(raw.paused),
         points,
         distanceM,
-        updatedAt
+        updatedAt,
+        ...(Number(raw.swathWidthM) >= 1 && Number(raw.swathWidthM) <= 10 ? { swathWidthM: Number(raw.swathWidthM) } : {})
     };
 }
 
@@ -912,7 +914,8 @@ function sanitizePolygonRecord(raw, fallbackId) {
         areaM2,
         visibleOnMap: raw.visibleOnMap !== false,
         createdAt,
-        updatedAt
+        updatedAt,
+        ...sanitizeFieldExtras(raw)
     };
 }
 
