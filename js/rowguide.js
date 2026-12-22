@@ -59,6 +59,14 @@ export function describeRows(poly, spacing, across) {
 }
 
 /**
+ * Co prošli ostatní na společné výpravě.
+ * @returns {{ points: TrackTuplePoint[], at: number }[]}
+ */
+function groupWalks() {
+    return (callAction('group:walks') || []).map((/** @type {{ points: TrackTuplePoint[] }} */ w) => ({ points: w.points, at: Date.now() }));
+}
+
+/**
  * @param {FieldPolygon} poly
  * @returns {boolean}
  */
@@ -67,7 +75,7 @@ function buildGuide(poly) {
     if (!plan) return false;
     const walks = config.history ? state.tracks.map((t) => ({ points: t.points, at: t.startedAt || t.id })) : [];
     if (state.activeTrack) walks.push({ points: state.activeTrack.points, at: state.activeTrack.startedAt });
-    seedWalked(plan, walks);
+    seedWalked(plan, [...walks, ...groupWalks()]);
     guide = createGuide(plan);
     builtFor = poly.updatedAt;
     lastStep = null;
@@ -192,7 +200,7 @@ function describeStep() {
             ? { main: `Teď řádek ${next.index + 1}`, sub: `Řádek ${row.index + 1} hotový · ${progress.toLowerCase()}`, tone: 'ok', side: '' }
             : { main: 'Pole je hotové', sub: progress, tone: 'ok', side: '' };
     }
-    if (alreadyWalked) return { main: 'Tady už jste byl', sub: `Řádek ${row.index + 1} · ${progress.toLowerCase()}`, tone: 'warn', side: '' };
+    if (alreadyWalked) return { main: 'Tady už se šlo', sub: `Řádek ${row.index + 1} · ${progress.toLowerCase()}`, tone: 'warn', side: '' };
     const sub = `Řádek ${row.index + 1} · ${progress.toLowerCase()}`;
     if (distanceM < plan.spacing * 0.3) return { main: 'Držíte řádek', sub, tone: 'ok', side: '' };
     const text = `${meters(distanceM)} ${side === 'right' ? 'doprava' : 'doleva'}`;
@@ -274,6 +282,13 @@ export function initRowGuide() {
     registerAction('row-guide-detail', () => callAction('field:open', config.polyId));
     on('gps:updated', onFix);
     on('track:ended', stopRowGuide);
+    on('group:tracks', () => {
+        if (!guide) return;
+        seedWalked(guide.plan, groupWalks());
+        // Řádky hotové někým jiným se neohlašují jako moje.
+        for (const row of guide.plan.rows) if (isRowDone(row)) guide.announced.add(row.index);
+        render();
+    });
     on('polygons:changed', () => {
         if (!guide) return;
         const poly = state.polygons.find((p) => p.id === config.polyId);

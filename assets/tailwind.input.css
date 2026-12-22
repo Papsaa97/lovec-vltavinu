@@ -1129,6 +1129,9 @@ html.dark .sw-update-dismiss:focus-visible {
     transition: opacity 0.22s, transform 0.22s;
 }
 
+/* Zmizelá hláška nesmí svým tlačítkem dál chytat klepnutí. */
+.toast:not(.show) { visibility: hidden; }
+
 .toast.show {
     opacity: 1;
     /* Klepat jde jen na tlačítko v hlášce, jinak prochází skrz. */
@@ -1337,6 +1340,63 @@ html.dark .place-reasons [data-good="false"] { color: #fdba74; }
 .drafts-banner button { flex: none; padding: 0 14px; border-radius: 10px; background: #78350f; color: #ffffff; }
 html.dark .drafts-banner { background: #451a03; color: #fde68a; }
 
+.group-pill {
+    position: absolute;
+    left: 12px;
+    bottom: calc(var(--above-nav) + 2 * var(--tap) + 20px);
+    z-index: 2900;
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    min-height: 44px;
+    padding: 6px 15px;
+    border-radius: 9999px;
+    background: #6d28d9;
+    color: #ffffff;
+    font-size: 14px;
+    font-weight: 700;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25);
+}
+
+.group-pill.hidden { display: none; }
+.group-pill[data-state="error"] { background: #b45309; }
+
+.group-marker span {
+    position: absolute;
+    transform: translate(-50%, -50%);
+    padding: 3px 9px;
+    border: 2px solid #ffffff;
+    border-radius: 9999px;
+    color: #ffffff;
+    font-size: 12px;
+    font-weight: 800;
+    white-space: nowrap;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4);
+}
+
+.group-marker [data-stale="true"] { opacity: 0.55; }
+
+.group-code {
+    font-size: 1.6rem;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    font-variant-numeric: tabular-nums;
+    user-select: all;
+}
+
+.group-member {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    padding: 6px 12px;
+    border-radius: 12px;
+    background: rgba(120, 140, 130, 0.12);
+    text-align: left;
+}
+
+.group-dot { flex: none; width: 14px; height: 14px; border-radius: 9999px; }
+
 .row-hud {
     position: absolute;
     left: 12px;
@@ -1532,6 +1592,7 @@ html.dark .tool-desc { color: #a9bab2; }
         width: calc(100% - var(--map-btn-primary) - var(--map-btn) - 39px);
     }
 
+    .row-guiding .group-pill { bottom: calc(var(--above-nav) + 175px); }
     .row-hud { flex-direction: column; }
     .row-hud-stop { min-height: 44px; }
 

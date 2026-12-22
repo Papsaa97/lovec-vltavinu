@@ -62,6 +62,7 @@ function coverageKey(poly) {
         poly.updatedAt,
         state.mapPrefs.swathWidthM,
         state.tracks.map((t) => t.id).join(','),
+        callAction('group:version') || '',
         live ? `${live.id}:${live.points.length}:${live.swathWidthM || ''}` : ''
     ].join('|');
 }
@@ -80,6 +81,7 @@ export function getPolygonCoveragePct(poly) {
     const fallback = state.mapPrefs.swathWidthM || DEFAULT_SWATH_M;
     const walks = state.tracks.map((t) => ({ points: t.points, widthM: t.swathWidthM || fallback }));
     if (live) walks.push({ points: live.points, widthM: live.swathWidthM || fallback });
+    walks.push(...(callAction('group:walks') || []));
     const value = Math.round(computeFieldCoverage(poly.points, walks) * 100);
     coverageCache.set(poly.id, { key, value });
     return value;

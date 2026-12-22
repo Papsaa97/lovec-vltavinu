@@ -264,7 +264,7 @@ export function sanitizeTrack(raw, fallbackId) {
         visibleOnMap: raw.visibleOnMap !== false,
         points
     };
-    if (raw.source === 'gps' || raw.source === 'gpx_import') track.source = raw.source;
+    if (raw.source === 'gps' || raw.source === 'gpx_import' || raw.source === 'group') track.source = raw.source;
     if (Number.isFinite(Number(raw.swathWidthM)) && Number(raw.swathWidthM) >= 0) track.swathWidthM = Math.min(MAX_SWATH_M, Number(raw.swathWidthM));
     return track;
 }

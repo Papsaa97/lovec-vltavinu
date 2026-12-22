@@ -39,7 +39,7 @@ function boxAround(points) {
  * @returns {PlaceFacts[]}
  */
 export function collectPlaces() {
-    const tracks = state.tracks.map((t) => {
+    const tracks = state.tracks.filter((t) => t.source !== 'group').map((t) => {
         const step = Math.max(1, Math.ceil(t.points.length / MAX_POINTS_PER_TRACK));
         const points = t.points.filter((_, i) => i % step === 0);
         return { at: t.startedAt || t.id, points, box: boxAround(points) };

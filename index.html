@@ -1042,6 +1042,11 @@
                     <span class="tool-name">Obkreslit pole</span>
                     <span class="tool-desc">Plocha a kolik je prohledáno</span>
                 </button>
+                <button type="button" id="btn-group" data-action="group-open" class="tool-tile surface-card">
+                    <svg class="icon" aria-hidden="true"><use href="icons/sprite.svg#users"></use></svg>
+                    <span class="tool-name">Společná výprava</span>
+                    <span class="tool-desc">Uvidíte se na mapě s ostatními</span>
+                </button>
                 <button type="button" id="btn-ruler" data-action="toggle-ruler" class="tool-tile surface-card">
                     <svg class="icon" aria-hidden="true"><use href="icons/sprite.svg#ruler"></use></svg>
                     <span class="tool-name">Měření</span>
@@ -1057,6 +1062,46 @@
                     <span class="tool-name">Velikost tlačítek</span>
                     <span class="tool-desc">Normální, velká, do rukavic</span>
                 </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- === MODAL: SPOLEČNÁ VÝPRAVA === -->
+    <div id="group-modal" class="custom-modal" role="dialog" aria-modal="true" aria-labelledby="group-title">
+        <div class="modal-box">
+            <div class="flex justify-between items-center mb-3">
+                <h3 id="group-title" class="text-xl font-bold text-gray-800 dark:text-white">Společná výprava</h3>
+                <button type="button" data-action="close-modals" class="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 p-1" aria-label="Zavřít">
+                    <svg class="icon w-5 h-5" aria-hidden="true"><use href="icons/sprite.svg#x"></use></svg>
+                </button>
+            </div>
+
+            <div id="group-off" class="space-y-3">
+                <p class="text-sm text-gray-600 dark:text-gray-300">Uvidíte se navzájem na mapě a prohledané pole se počítá všem dohromady.</p>
+                <div>
+                    <label for="group-name" class="field-label">Jak vás uvidí ostatní</label>
+                    <input type="text" id="group-name" class="field-input" maxlength="20" autocomplete="given-name" placeholder="Jméno nebo přezdívka">
+                </div>
+                <button type="button" id="btn-group-create" data-action="group-create" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl shadow">Založit výpravu</button>
+                <div class="surface-card p-3 rounded-xl space-y-2">
+                    <label for="group-code-input" class="field-label">Mám kód od někoho jiného</label>
+                    <input type="text" id="group-code-input" class="field-input font-mono tracking-wider" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX-XXXX">
+                    <button type="button" id="btn-group-join" data-action="group-join" class="w-full bg-gray-100 dark:bg-gray-800 text-gray-800 dark:text-gray-100 font-bold rounded-xl">Připojit se</button>
+                </div>
+                <p id="group-note" role="status" class="hidden text-sm font-bold text-amber-800 dark:text-amber-300"></p>
+                <p class="text-xs text-gray-500 dark:text-gray-400 leading-snug">Poloha i stopa se šifrují v telefonu, přečte je jen ten, kdo má kód. Nálezy se nesdílejí. Ostatní si vaši stopu můžou po výpravě uložit.</p>
+            </div>
+
+            <div id="group-on" class="hidden space-y-3">
+                <div class="surface-card p-3 rounded-xl text-center">
+                    <div class="field-label">Kód výpravy</div>
+                    <div id="group-code" class="group-code"></div>
+                    <div id="group-info" class="text-sm text-gray-600 dark:text-gray-300"></div>
+                </div>
+                <button type="button" id="btn-group-share" data-action="group-share" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl shadow">Poslat kód ostatním</button>
+                <div id="group-members" class="space-y-1.5" aria-label="Kdo je na výpravě"></div>
+                <p class="text-xs text-gray-500 dark:text-gray-400 leading-snug">Sdílí se, jen když máte appku otevřenou. Stopu ostatní uvidí, když zapnete stopaře.</p>
+                <button type="button" id="btn-group-leave" data-action="group-leave" class="w-full bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-300 font-bold rounded-xl">Ukončit sdílení</button>
             </div>
         </div>
     </div>
@@ -1427,6 +1472,10 @@
         <button type="button" id="parking-pill" data-action="parking-open" class="parking-pill hidden" aria-label="Kde stojí auto">
             <span id="parking-arrow" class="parking-arrow hidden"><svg class="icon" aria-hidden="true"><use href="icons/sprite.svg#arrow-up"></use></svg></span>
             <span id="parking-text" class="tabular-nums">Auto</span>
+        </button>
+        <button type="button" id="group-pill" data-action="group-open" class="group-pill hidden" aria-label="Společná výprava, sdílíte polohu">
+            <svg class="icon" aria-hidden="true"><use href="icons/sprite.svg#users"></use></svg>
+            <span id="group-pill-text"></span>
         </button>
         <button type="button" id="ruler-pill" data-action="toggle-ruler" class="ruler-pill hidden">
             <svg class="icon" aria-hidden="true"><use href="icons/sprite.svg#ruler"></use></svg>

@@ -132,6 +132,7 @@ import { fetchBatchWeatherRegions } from './weather.js';
 import { initAutoBackup, isAutoBackupEnabled, renderAutoBackupUi, startAutoBackup } from './autobackup.js';
 import { initCloud, syncCloudInputsFromSettings } from './cloud.js';
 import { initCrosshair, syncCrosshair } from './crosshair.js';
+import { initGroup } from './group.js';
 import { initParking, renderParking } from './parking.js';
 import { initFieldSheet } from './fieldsheet.js';
 import { initPlaces } from './places.js';
@@ -356,7 +357,7 @@ function updateHomeSummary() {
     if (weightEl) weightEl.innerText = (Math.round(totalW * 100) / 100) + 'g';
     if (maxEl) maxEl.innerText = maxW > 0 ? (Math.round(maxW * 100) / 100) + 'g' : '-';
 
-    const totalWalkedM = tracks.reduce((sum, t) => sum + (Number(t.distanceM) || 0), 0);
+    const totalWalkedM = tracks.filter((t) => t.source !== 'group').reduce((sum, t) => sum + (Number(t.distanceM) || 0), 0);
     if (tracksEl) tracksEl.innerText = totalWalkedM > 0 ? fmtDist(totalWalkedM, true) : '0m';
     if (lastEl) lastEl.innerText = sorted.length ? sorted[0].date : '-';
 }
@@ -596,7 +597,7 @@ function bindEvents() {
             else if (action === 'lightbox-zoom') toggleLightboxZoom();
             else if (action === 'lightbox-map') showFindOnMap(getCurrentLightboxFindId());
             else if (action === 'lightbox-edit') { const id = getCurrentLightboxFindId(); closeModals(); openAddModal(id); }
-            else if (action === 'place-open') callAction('place-open', actionEl);
+            else if (action === 'place-open' || action === 'group-show') callAction(action, actionEl);
             else if (action) { void callAction(action); }
             return;
         }
@@ -810,6 +811,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     initFieldSheet();
     initQuickPhoto();
     initPlaces();
+    initGroup();
     initAutoBackup();
 
     on('finds:changed', updateHomeSummary);
@@ -892,4 +894,5 @@ document.addEventListener('DOMContentLoaded', async () => {
     registerServiceWorker();
     startAutoBackup();
     runLaunchShortcut();
+    void callAction('group:start');
 });

@@ -130,7 +130,8 @@ declare global {
         findsCount: number;
         visibleOnMap: boolean;
         points: TrackTuplePoint[];
-        source?: 'gps' | 'gpx_import';
+        /** group = stopa jiného člena společné výpravy: počítá se do prohledané plochy, ne do mých kilometrů */
+        source?: 'gps' | 'gpx_import' | 'group';
         swathWidthM?: number;
     }
 
