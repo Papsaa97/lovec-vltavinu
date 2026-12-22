@@ -52,6 +52,7 @@ def _open_cloud_or_settings(page: Page, prefer_pattern: str) -> Locator:
         direct.first.click()
         dlg = locators.open_dialog(page)
         expect(dlg).to_be_visible()
+        locators.expand_settings(dlg)
         return dlg
     locators.nav_button(page, "Domů").click()
     settings_btn = page.get_by_role("button", name=re.compile(r"Nastavení|Zabezpečení|Cloud", re.I)).first
@@ -59,6 +60,7 @@ def _open_cloud_or_settings(page: Page, prefer_pattern: str) -> Locator:
     settings_btn.click()
     dlg = locators.open_dialog(page)
     expect(dlg).to_be_visible()
+    locators.expand_settings(dlg)
     return dlg
 
 
@@ -239,16 +241,16 @@ def test_t1_a8_import_replace_overwrites_previous_collection(session: TestSessio
     area=AREA,
     tier=1,
     items=(31,),
-    description="Cloud sync displays honest Google Drive OAuth Client ID requirement and completes WebDAV PUT/GET roundtrip.",
+    description="Settings offer no unusable Google Drive field and WebDAV PUT/GET roundtrip works.",
 )
-def test_t1_a8_cloud_sync_honest_gdrive_notice_and_webdav_roundtrip(session: TestSession) -> None:
+def test_t1_a8_webdav_roundtrip_without_unusable_gdrive_field(session: TestSession) -> None:
     page = session.open_app()
     _create_find(page, "Cloudový vltavín", "14.0")
 
     locators.nav_button(page, "Zápisník").click()
     cloud_dlg = _open_cloud_or_settings(page, r"Cloud|Google\s*Disk|WebDAV|Synchroniz")
     dlg_text = cloud_dlg.inner_text()
-    assert re.search(r"Client\s*ID|OAuth", dlg_text, re.I), f"Missing honest Google Drive Client ID notice: {dlg_text}"
+    assert not re.search(r"Client\s*ID|OAuth", dlg_text, re.I), f"Google Drive Client ID nic nedělal a nemá v nastavení být: {dlg_text}"
 
     url_input = cloud_dlg.get_by_label(re.compile(r"WebDAV.*URL|Adresa.*WebDAV|WebDAV", re.I))
     if url_input.count() == 0:

@@ -185,8 +185,16 @@ def offline_plan_estimate_text(modal: Locator) -> str:
     return modal.inner_text().strip()
 
 
+def expand_settings(container: Locator) -> None:
+    """Zámek a WebDAV jsou v Nastavení sbalené; rozbalí je stejně jako uživatel, klepnutím na nadpis."""
+    closed = container.locator("details:not([open]) > summary.settings-summary")
+    while closed.count() > 0:
+        closed.first.click()
+
+
 def pin_setup_inputs(container: Locator) -> Locator:
     """Locate PIN setup/confirmation inputs inside a dialog while scoping away from WebDAV password fields."""
+    expand_settings(container)
     explicit_pin = container.locator(
         "input[id*='pin' i]:not([disabled]), "
         "input[name*='pin' i]:not([disabled]), "

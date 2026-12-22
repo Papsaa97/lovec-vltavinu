@@ -41,6 +41,9 @@ import {
     sanitizeSiteMetaMap,
     sanitizeTrack
 } from '../js/io.js';
+import { sanitizePosition, sanitizeSharedTrack } from '../js/group.js';
+import { consentStatus, sanitizeConsent, scorePlace } from '../js/fields.js';
+import { buildFieldPlan, createGuide, isRowDone, locateOnRow, longestEdgeAngle, markWalked, nextRow, seedWalked, stepGuide } from '../js/rows.js';
 import {
     decryptBytes,
     deriveVaultKeys,
@@ -50,7 +53,9 @@ import {
     normalizeBackupCode,
     packJson,
     photoVaultName,
-    unpackJson
+    unpackJson,
+    deriveTripKeys,
+    TRIP_CODE_LENGTH
 } from '../js/vault.js';
 import { createBackupZip, extractBackupZip } from '../js/zip.js';
 import { computeLockoutMs, hashPinPbkdf2 } from '../js/lock.js';
@@ -1096,5 +1101,192 @@ describe('v5 Prohledané pole a šifrovaná záloha (js/geo.js, js/vault.js)', (
         await assert.rejects(decryptBytes(keys, enc, 'meta'));
         assert.equal(await photoVaultName(keys, 'a', 5), await photoVaultName(keys, 'a', 5));
         assert.notEqual(await photoVaultName(keys, 'a', 5), await photoVaultName(other, 'a', 5));
+    });
+});
+
+describe('v6 Řádky v poli, souhlas a doporučení (js/rows.js, js/fields.js)', () => {
+    const m = 1 / 111320;
+    const k = m / Math.cos((49 * Math.PI) / 180);
+    /** @param {number} x @param {number} y @returns {[number, number]} */
+    const at = (x, y) => [49 + y * m, 14.5 + x * k];
+    const field = [at(0, 0), at(100, 0), at(100, 30), at(0, 30)];
+
+    it('buildFieldPlan natáhne řádky podél delší strany a vynechá příliš velké pole', () => {
+        assert.ok(Math.abs(longestEdgeAngle(field)) < 0.01);
+        const plan = buildFieldPlan(field, 3, longestEdgeAngle(field));
+        assert.equal(plan?.rows.length, 10);
+        assert.ok(Math.abs((plan?.lengthM ?? 0) - 1000) < 2);
+        assert.equal(buildFieldPlan(field, 3, 90)?.rows.length, 34);
+        assert.equal(buildFieldPlan([at(0, 0), at(9000, 0), at(9000, 9000)], 3, 0), null);
+    });
+
+    /** @param {any} plan @param {number} row @param {[number, number]} ll @param {number | null} heading */
+    const locate = (plan, row, ll, heading) => locateOnRow(plan, plan.rows[row], plan.toLocal(ll[0], ll[1]), heading);
+
+    it('locateOnRow radí na správnou stranu podle směru chůze', () => {
+        const plan = buildFieldPlan(field, 3, 0);
+        // Řádky leží na 1,5 / 4,5 / 7,5 m. Jdu na východ po druhém a jsem o metr severněji, tedy vlevo.
+        assert.ok(Math.abs(locate(plan, 1, at(50, 5.5), 90).sideM - 1) < 0.05);
+        assert.ok(Math.abs(locate(plan, 1, at(50, 5.5), 270).sideM + 1) < 0.05);
+        assert.ok(locate(plan, 1, at(120, 4.5), 90).outsideM > 19);
+        // Totéž napříč: řádky vedou na sever, jsem o metr východněji, tedy vpravo, a mám jít doleva.
+        const across = buildFieldPlan(field, 3, 90);
+        const row = across?.rows.findIndex((r) => Math.abs(across.toLocal(...at(49, 0)).y - r.y) < 1.6) ?? 0;
+        const near = locate(across, row, at(49, 15), 0);
+        const east = locate(across, row, at(50, 15), 0);
+        assert.ok(Math.abs(near.sideM - east.sideM - 1) < 0.05, 'krok na východ přidá metr doleva');
+    });
+
+    it('markWalked pozná dokončený řádek a místo, kde už jsem byl', () => {
+        const plan = buildFieldPlan(field, 3, 0);
+        assert.ok(plan);
+        for (let x = 0; x < 50; x += 5) markWalked(plan, at(x, 1.5), at(x + 5, 1.5), 1000);
+        assert.equal(isRowDone(plan.rows[0]), false);
+        assert.equal(locate(plan, 0, at(20, 1.5), null).firstWalkedAt, 1000);
+        assert.equal(locate(plan, 0, at(80, 1.5), null).firstWalkedAt, 0);
+        for (let x = 50; x < 100; x += 5) markWalked(plan, at(x, 1.5), at(x + 5, 1.5), 2000);
+        assert.equal(isRowDone(plan.rows[0]), true);
+        assert.equal(nextRow(plan, 0)?.index, 1);
+        assert.equal(plan.rows[1].walked, 0);
+        assert.equal(markWalked(plan, at(0, 4.5), at(5000, 4.5), 3000), 0);
+    });
+
+    it('klikaté importované pole ani obří stopa výpočet nezdrží', () => {
+        /** @type {[number, number][]} */
+        const comb = [];
+        for (let i = 0; i < 499; i++) comb.push(at(i * 5, i % 2 ? 1500 : 5));
+        comb.push(at(2500, 0), at(0, 0));
+        const t0 = performance.now();
+        assert.equal(buildFieldPlan(comb, 5, 0), null);
+        const plan = buildFieldPlan(field, 2, 0);
+        assert.ok(plan);
+        /** @type {any} */
+        const zigzag = Array.from({ length: 300000 }, (_, i) => at(i % 2 ? 0 : 95, 1));
+        seedWalked(plan, [{ points: zigzag, at: 1 }]);
+        assert.ok(performance.now() - t0 < 1500, `trvalo ${performance.now() - t0} ms`);
+    });
+
+    it('řádky sedí i na poli otočeném o libovolný úhel', () => {
+        const a = (37 * Math.PI) / 180;
+        const rot = (/** @type {number} */ x, /** @type {number} */ y) => at(x * Math.cos(a) - y * Math.sin(a), x * Math.sin(a) + y * Math.cos(a));
+        const tilted = [rot(0, 0), rot(100, 0), rot(100, 30), rot(0, 30)];
+        const plan = buildFieldPlan(tilted, 3, longestEdgeAngle(tilted));
+        assert.equal(plan?.rows.length, 10);
+        assert.ok(locate(plan, 1, rot(50, 4.5), 53).distanceM < 0.05);
+        assert.ok(Math.abs(locate(plan, 1, rot(50, 5.5), 53).sideM - 1) < 0.05);
+        assert.ok(Math.abs(locate(plan, 1, rot(50, 5.5), 233).sideM + 1) < 0.05);
+        const l = plan?.toLocal(...rot(20, 10));
+        const back = l && plan?.toLatLng(l.x, l.y);
+        assert.ok(back && Math.abs(back[0] - rot(20, 10)[0]) < 1e-9 && Math.abs(back[1] - rot(20, 10)[1]) < 1e-9);
+    });
+
+    it('stepGuide drží řádek, upozorní na vybočení jednou a ohlásí hotový řádek', () => {
+        const plan = buildFieldPlan(field, 4, 0);
+        assert.ok(plan);
+        const guide = createGuide(plan);
+        let t = 1e12;
+        /** @type {string[]} */
+        const alerts = [];
+        const go = (/** @type {number} */ x, /** @type {number} */ y, acc = 4) => {
+            t += 1000;
+            const s = stepGuide(guide, ...at(x, y), acc, t);
+            if (s.alert) alerts.push(s.alert);
+            return s;
+        };
+        const y0 = plan.toLatLng(0, plan.rows[1].y)[0];
+        const rowY = (y0 - 49) / m;
+        for (let x = 1; x < 40; x++) go(x, rowY);
+        assert.deepEqual(alerts, []);
+        for (let x = 40; x < 50; x++) assert.equal(go(x, rowY + 3).row.index, 1, 'uprostřed řádku se nepřeskakuje');
+        assert.deepEqual(alerts, ['off'], 'vybočení se hlásí jen jednou');
+        for (let x = 50; x < 100; x++) go(x, rowY);
+        assert.deepEqual(alerts, ['off', 'done']);
+        // Zpátky po stejném hotovém řádku ukazuje na sousední, nepřesná GPS mlčí a mimo pole se počítá vzdálenost.
+        assert.equal(go(50, rowY, 40).precise, false);
+        assert.ok(go(50, 230).toFieldM > 150);
+    });
+
+    it('návrat z nepřesného bodu GPS se nepočítá jako prošlý kus řádku', () => {
+        const plan = buildFieldPlan(field, 4, 0);
+        assert.ok(plan);
+        const guide = createGuide(plan);
+        const y = plan.rows[0].y;
+        const [lat, lng] = plan.toLatLng(plan.rows[0].segments[0].from + 2, y);
+        const far = plan.toLatLng(plan.rows[0].segments[0].from + 92, y);
+        stepGuide(guide, lat, lng, 4, 1000);
+        stepGuide(guide, far[0], far[1], 60, 2000);
+        for (let t = 3; t < 12; t++) stepGuide(guide, lat, lng, 4, t * 1000);
+        assert.equal(plan.rows[0].walked, 0);
+    });
+
+    it('seedWalked naváže na dřívější výpravu a vzdálené stopy přeskočí', () => {
+        const plan = buildFieldPlan(field, 3, 0);
+        assert.ok(plan);
+        /** @type {any} */
+        const pts = [];
+        for (let x = 0; x <= 100; x += 4) pts.push([...at(x, 1.5), 5000]);
+        seedWalked(plan, [{ points: [at(9000, 9000), at(9002, 9000)], at: 1 }, { points: pts, at: 1 }]);
+        assert.equal(isRowDone(plan.rows[0]), true);
+        assert.equal(createGuide(plan).announced.has(0), true);
+        assert.equal(plan.rows[5].walked, 0);
+    });
+
+    it('souhlas majitele platí do konce uvedeného dne a přežije uložení pole', () => {
+        const consent = { granted: true, owner: 'Novák', contact: '777', until: '2026-06-30', note: 'po sklizni', cizi: 1 };
+        assert.equal(consentStatus(sanitizeConsent(consent), new Date(2026, 5, 30, 22).getTime()).state, 'expiring');
+        assert.equal(consentStatus(sanitizeConsent(consent), new Date(2026, 6, 1, 0, 1).getTime()).state, 'expired');
+        assert.equal(consentStatus(sanitizeConsent(consent), new Date(2026, 0, 1).getTime()).state, 'valid');
+        assert.equal(consentStatus(null).state, 'none');
+        assert.equal(sanitizeConsent({ until: 'kdykoli', granted: false }), null);
+        const poly = sanitizePolygon({ id: 5, name: 'P', points: field, consent }, 5);
+        assert.deepEqual(poly?.consent, { granted: true, owner: 'Novák', contact: '777', until: '2026-06-30', note: 'po sklizni' });
+        assert.equal('consent' in (sanitizePolygon({ id: 5, name: 'P', points: field }, 5) || {}), false);
+    });
+
+    it('scorePlace dá přednost omytému zoranému poli a vysvětlí proč', () => {
+        const now = Date.UTC(2026, 3, 10);
+        const base = { kind: /** @type {const} */ ('field'), ref: 1, name: 'A', lat: 49, lng: 14, status: '', rating: 0, findsCount: 0, lastVisitAt: 0 };
+        const wet = /** @type {any} */ ({ rating: 'ideal', rain72h: 12, frostRisk24h: false, currentTemp: 9 });
+        const good = scorePlace({ ...base, status: 'zorano', findsCount: 3 }, wet, now);
+        const visited = scorePlace({ ...base, status: 'zorano', findsCount: 3, lastVisitAt: now - 86400000 }, wet, now);
+        const frozen = scorePlace({ ...base, status: 'zorano' }, { ...wet, frostRisk24h: true, currentTemp: -3 }, now);
+        assert.ok(good.score > visited.score && visited.score > frozen.score);
+        assert.ok(good.reasons.some((r) => r.text === 'omyté deštěm (12 mm)' && r.good));
+        assert.ok(frozen.reasons.some((r) => /zmrzlá/.test(r.text) && !r.good));
+    });
+});
+
+describe('v6 Společná výprava (js/group.js, js/vault.js)', () => {
+    it('stejný kód dá stejný klíč, jiný kód ani jiný člen zprávu nepřečte', async () => {
+        const code = generateBackupCode(TRIP_CODE_LENGTH);
+        assert.equal(normalizeBackupCode(code.toLowerCase().replace(/(.{4})/g, '$1-'), TRIP_CODE_LENGTH), code);
+        const [a, b, other] = await Promise.all([deriveTripKeys(code), deriveTripKeys(code), deriveTripKeys('000000000000')]);
+        assert.match(a.token, /^[0-9a-f]{64}$/);
+        assert.equal(a.token, b.token);
+        assert.notEqual(a.token, other.token);
+        const sealed = await encryptBytes(a, await packJson({ n: 'Michal' }), 'poloha:aa');
+        assert.deepEqual(await unpackJson(await decryptBytes(b, sealed, 'poloha:aa')), { n: 'Michal' });
+        await assert.rejects(decryptBytes(other, sealed, 'poloha:aa'));
+        await assert.rejects(decryptBytes(b, sealed, 'poloha:bb'), 'zprávu nejde podstrčit za jiného člena');
+    });
+
+    it('malá zpráva, která by se rozbalila do obřích dat, se odmítne', async () => {
+        const bomb = await packJson('0'.repeat(5_000_000));
+        assert.ok(bomb.length < 20000);
+        await assert.rejects(unpackJson(bomb, 400000), /příliš velká/);
+    });
+
+    it('cizí stopa a poloha se ořežou na platné a omezené hodnoty', () => {
+        const flood = { s: Array.from({ length: 500 }, () => Array.from({ length: 9000 }, (_, i) => [4885000 + i, 1445000, 1])), w: 9999 };
+        const clean = sanitizeSharedTrack(flood);
+        assert.ok(clean.segments.reduce((n, s) => n + s.length, 0) <= 4020);
+        assert.equal(clean.widthM, 3);
+        assert.deepEqual(sanitizeSharedTrack({ s: [[[1, 'x'], null, [9e9, 0]], 'nic'] }).segments, []);
+        assert.deepEqual(sanitizeSharedTrack(null).segments, []);
+        const p = sanitizePosition({ n: 'x'.repeat(99), lat: 48.8, lng: 14.4, a: -5, t: 9e15 });
+        assert.equal(p.name.length, 20);
+        assert.equal(p.acc, 0);
+        assert.equal(sanitizePosition({ lat: null, lng: null }).hasPos, false);
+        assert.equal(sanitizePosition({ lat: 'NaN', lng: 500 }).hasPos, false);
     });
 });

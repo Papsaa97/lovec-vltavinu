@@ -132,7 +132,13 @@ import { fetchBatchWeatherRegions } from './weather.js';
 import { initAutoBackup, isAutoBackupEnabled, renderAutoBackupUi, startAutoBackup } from './autobackup.js';
 import { initCloud, syncCloudInputsFromSettings } from './cloud.js';
 import { initCrosshair, syncCrosshair } from './crosshair.js';
+import { initGroup } from './group.js';
+import { initIntro } from './intro.js';
 import { initParking, renderParking } from './parking.js';
+import { initFieldSheet } from './fieldsheet.js';
+import { initPlaces } from './places.js';
+import { initQuickPhoto } from './quickphoto.js';
+import { initRowGuide } from './rowguide.js';
 import { initAppLock, renderLockSettingsUi } from './lock.js';
 
 // --- NASTAVENÍ APLIKACE & SOUKROMÝ REŽIM ---
@@ -159,7 +165,6 @@ function loadAppSettings() {
     state.appSettings.pinEnabled = Boolean(raw.pinEnabled);
     state.appSettings.webAuthnEnabled = Boolean(raw.webAuthnEnabled);
     if (UI_SIZES.includes(raw.uiSize)) state.appSettings.uiSize = raw.uiSize;
-    if (typeof raw.googleClientId === 'string') state.appSettings.googleClientId = raw.googleClientId;
     if (typeof raw.webdavUrl === 'string') state.appSettings.webdavUrl = raw.webdavUrl;
     const savedUnsaved = Math.max(0, Math.trunc(Number(raw.unsavedChangesCount) || 0));
     state.backupStatus.unsavedCount = savedUnsaved;
@@ -213,7 +218,7 @@ function togglePrivateMode() {
 }
 
 /**
- * @param {'security' | 'cloud'} [focusSection]
+ * @param {'security' | 'cloud' | 'size'} [focusSection]
  * @returns {void}
  */
 function openSettingsModal(focusSection = 'security') {
@@ -224,7 +229,8 @@ function openSettingsModal(focusSection = 'security') {
     renderAutoBackupUi();
     syncSizeInputs();
     byId('settings-scroll')?.scrollTo(0, 0);
-    openModal(byId('settings-modal'), focusSection === 'cloud' ? '#btn-backup-enable' : '#settings-haptics');
+    const focus = { security: '#settings-haptics', cloud: '#btn-backup-enable', size: 'input[name="ui-size"]:checked' };
+    openModal(byId('settings-modal'), focus[focusSection]);
 }
 
 // --- VELIKOST OVLÁDÁNÍ ---
@@ -352,7 +358,7 @@ function updateHomeSummary() {
     if (weightEl) weightEl.innerText = (Math.round(totalW * 100) / 100) + 'g';
     if (maxEl) maxEl.innerText = maxW > 0 ? (Math.round(maxW * 100) / 100) + 'g' : '-';
 
-    const totalWalkedM = tracks.reduce((sum, t) => sum + (Number(t.distanceM) || 0), 0);
+    const totalWalkedM = tracks.filter((t) => t.source !== 'group').reduce((sum, t) => sum + (Number(t.distanceM) || 0), 0);
     if (tracksEl) tracksEl.innerText = totalWalkedM > 0 ? fmtDist(totalWalkedM, true) : '0m';
     if (lastEl) lastEl.innerText = sorted.length ? sorted[0].date : '-';
 }
@@ -592,6 +598,7 @@ function bindEvents() {
             else if (action === 'lightbox-zoom') toggleLightboxZoom();
             else if (action === 'lightbox-map') showFindOnMap(getCurrentLightboxFindId());
             else if (action === 'lightbox-edit') { const id = getCurrentLightboxFindId(); closeModals(); openAddModal(id); }
+            else if (action === 'place-open' || action === 'group-show') callAction(action, actionEl);
             else if (action) { void callAction(action); }
             return;
         }
@@ -633,7 +640,8 @@ function bindEvents() {
         if (polyActionEl instanceof HTMLElement && polyActionEl.dataset.polygonAction) {
             const polyId = Number(polyActionEl.dataset.id);
             const pa = polyActionEl.dataset.polygonAction;
-            if (pa === 'zoom') zoomToPolygon(polyId);
+            if (pa === 'detail') callAction('field:open', polyId);
+            else if (pa === 'zoom') zoomToPolygon(polyId);
             else if (pa === 'toggle-vis') void togglePolygonVisibility(polyId);
             else if (pa === 'delete') void deletePolygon(polyId);
             return;
@@ -800,6 +808,12 @@ document.addEventListener('DOMContentLoaded', async () => {
     initCloud();
     initCrosshair();
     initParking();
+    initRowGuide();
+    initFieldSheet();
+    initQuickPhoto();
+    initPlaces();
+    initGroup();
+    initIntro();
     initAutoBackup();
 
     on('finds:changed', updateHomeSummary);
@@ -859,6 +873,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     renderSitesList();
     updateHomeSummary();
     void renderHomeWeatherDashboard();
+    callAction('places:refresh');
+    callAction('intro:start');
     await renderLogbook();
 
     const hasCustomSites = localStorage.getItem(STORAGE_SITES) !== null
@@ -881,4 +897,5 @@ document.addEventListener('DOMContentLoaded', async () => {
     registerServiceWorker();
     startAutoBackup();
     runLaunchShortcut();
+    void callAction('group:start');
 });

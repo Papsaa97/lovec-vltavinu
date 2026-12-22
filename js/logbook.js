@@ -883,6 +883,25 @@ function populateTagFilterSelect() {
     sel.value = sortedTags.includes(prev) ? prev : 'all';
 }
 
+/** Ukazovat jen nálezy, u kterých chybí detaily. */
+let onlyDrafts = false;
+
+/** @returns {void} */
+function renderDraftsBanner() {
+    const el = byId('finds-drafts');
+    if (!el) return;
+    const n = state.appSettings.privateMode ? 0 : state.finds.filter((f) => f.needsDetails).length;
+    if (!n) onlyDrafts = false;
+    el.classList.toggle('hidden', !n);
+    const label = byId('finds-drafts-text');
+    if (label) label.textContent = `${n} ${n === 1 ? 'nález čeká' : (n < 5 ? 'nálezy čekají' : 'nálezů čeká')} na doplnění`;
+    const btn = byId('btn-finds-drafts');
+    if (btn) {
+        btn.textContent = onlyDrafts ? 'Zobrazit všechny' : 'Ukázat jen je';
+        btn.setAttribute('aria-pressed', String(onlyDrafts));
+    }
+}
+
 /**
  * @returns {Find[]}
  */
@@ -896,6 +915,7 @@ export function getFilteredSortedFinds() {
     const list = state.finds.filter((f) => {
         if (stateFilter !== 'all' && f.state !== stateFilter) return false;
         if (tagFilter !== 'all' && (!Array.isArray(f.tags) || !f.tags.includes(tagFilter))) return false;
+        if (onlyDrafts && !f.needsDetails) return false;
         if (!q) return true;
         const nearest = f.nearestSite || resolveNearestSiteLabel(f.lat, f.lng);
         const tagStr = Array.isArray(f.tags) ? f.tags.join(' ') : '';
@@ -921,6 +941,8 @@ export async function renderLogbook() {
 
     const filterBar = byId('find-filter-bar');
     if (filterBar) filterBar.classList.toggle('hidden', state.finds.length === 0 || state.appSettings.privateMode);
+
+    renderDraftsBanner();
 
     const l = byId('logbook-list');
     if (!l) return;
@@ -1694,6 +1716,10 @@ export function initLogbook() {
     registerAction('logbook:openAddModal', openAddModal);
     registerAction('logbook:getFilteredFinds', getFilteredSortedFinds);
     registerAction('logbook:quickSaveFind', quickSaveFind);
+    registerAction('toggle-finds-drafts', () => {
+        onlyDrafts = !onlyDrafts;
+        void renderLogbook();
+    });
     registerAction('logbook:renderTracks', renderTracksList);
     registerAction('logbook:buildZipBytes', buildZipBytes);
     registerAction('logbook:collectBackupParts', collectBackupParts);

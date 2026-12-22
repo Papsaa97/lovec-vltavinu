@@ -13,26 +13,28 @@ const decoder = new TextDecoder();
  */
 
 /**
- * Nový náhodný záložní kód (25 znaků, 125 bitů).
+ * Nový náhodný kód; výchozí délka je pro zálohu (25 znaků, 125 bitů).
+ * @param {number} [length]
  * @returns {string}
  */
-export function generateBackupCode() {
-    const bytes = crypto.getRandomValues(new Uint8Array(CODE_LENGTH));
+export function generateBackupCode(length = CODE_LENGTH) {
+    const bytes = crypto.getRandomValues(new Uint8Array(length));
     return Array.from(bytes, (b) => ALPHABET[b & 31]).join('');
 }
 
 /**
  * Sjednotí ručně opsaný kód: malá písmena, mezery, pomlčky a záměny O/0, I/L/1.
  * @param {unknown} raw
+ * @param {number} [length]
  * @returns {string | null} null, pokud kód nemá správnou délku nebo znaky
  */
-export function normalizeBackupCode(raw) {
+export function normalizeBackupCode(raw, length = CODE_LENGTH) {
     const clean = String(raw ?? '')
         .toUpperCase()
         .replace(/[\s\-–—.]/g, '')
         .replace(/O/g, '0')
         .replace(/[IL]/g, '1');
-    if (clean.length !== CODE_LENGTH) return null;
+    if (clean.length !== length) return null;
     for (const ch of clean) if (!ALPHABET.includes(ch)) return null;
     return clean;
 }
@@ -83,6 +85,32 @@ export async function deriveVaultKeys(code) {
     return { token: hex(token), encKey, nameKey };
 }
 
+/** Kód společné výpravy je krátký, aby se dal nadiktovat; výpočet klíče proto schválně trvá. */
+export const TRIP_CODE_LENGTH = 12;
+const TRIP_KDF_ROUNDS = 200000;
+
+/**
+ * @param {string} code
+ * @returns {Promise<{ token: string, encKey: CryptoKey }>}
+ */
+export async function deriveTripKeys(code) {
+    const base = await crypto.subtle.importKey('raw', encoder.encode(code), 'PBKDF2', false, ['deriveBits']);
+    const bits = await crypto.subtle.deriveBits(
+        { name: 'PBKDF2', hash: 'SHA-256', salt: encoder.encode('lovec-vltavinu/vyprava/v1'), iterations: TRIP_KDF_ROUNDS },
+        base,
+        512
+    );
+    return {
+        token: hex(bits.slice(0, 32)),
+        encKey: await crypto.subtle.importKey('raw', bits.slice(32), 'AES-GCM', false, ['encrypt', 'decrypt'])
+    };
+}
+
+/** @returns {string} 64 hexadecimálních znaků */
+export function randomSecret() {
+    return hex(crypto.getRandomValues(new Uint8Array(32)));
+}
+
 /**
  * Stálé neprůhledné jméno fotky na serveru (stejná fotka = stejné jméno, takže se nenahrává znovu).
  * @param {VaultKeys} keys
@@ -96,7 +124,7 @@ export async function photoVaultName(keys, photoKey, size) {
 }
 
 /**
- * @param {VaultKeys} keys
+ * @param {Pick<VaultKeys, 'encKey'>} keys
  * @param {Uint8Array} plain
  * @param {string} context popis obsahu; při dešifrování musí souhlasit
  * @returns {Promise<Uint8Array>}
@@ -116,7 +144,7 @@ export async function encryptBytes(keys, plain, context) {
 }
 
 /**
- * @param {VaultKeys} keys
+ * @param {Pick<VaultKeys, 'encKey'>} keys
  * @param {Uint8Array} data
  * @param {string} context
  * @returns {Promise<Uint8Array>}
@@ -156,13 +184,32 @@ export async function packJson(obj) {
 
 /**
  * @param {Uint8Array} bytes
+ * @param {number} [maxBytes] strop pro rozbalená data; cizí malá zpráva by se jinak mohla rozbalit do gigabajtů
  * @returns {Promise<any>}
  */
-export async function unpackJson(bytes) {
+export async function unpackJson(bytes, maxBytes = Infinity) {
     let body = new Uint8Array(bytes.subarray(1));
     if (bytes[0] === 1) {
-        const stream = new Blob([body]).stream().pipeThrough(new DecompressionStream('gzip'));
-        body = new Uint8Array(await new Response(stream).arrayBuffer());
+        const reader = new Blob([body]).stream().pipeThrough(new DecompressionStream('gzip')).getReader();
+        /** @type {Uint8Array[]} */
+        const chunks = [];
+        let size = 0;
+        for (;;) {
+            const { done, value } = await reader.read();
+            if (done) break;
+            size += value.length;
+            if (size > maxBytes) {
+                await reader.cancel();
+                throw new Error('Zpráva je příliš velká.');
+            }
+            chunks.push(value);
+        }
+        body = new Uint8Array(size);
+        let at = 0;
+        for (const c of chunks) {
+            body.set(c, at);
+            at += c.length;
+        }
     }
     return JSON.parse(decoder.decode(body));
 }

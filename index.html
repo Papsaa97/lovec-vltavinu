@@ -40,6 +40,10 @@
                         <li><strong>Moje poloha:</strong> Mapa jede s vámi, dokud ji neposunete prstem. Klepnutím na Poloha se vrátí.</li>
                         <li><strong>Kde stojí auto:</strong> V Nástrojích uložíte místo auta, šipka na mapě vás dovede zpátky.</li>
                         <li><strong>Prohledané pole:</strong> Obkreslete pole v Nástrojích. Ze stop výprav se počítá, kolik procent už máte prošlé.</li>
+                        <li><strong>Vést po řádcích:</strong> V detailu pole zvolte rozestup. Mapa ukazuje, kam uhnout, a upozorní, když z řádku sejdete nebo jdete, kudy už se šlo.</li>
+                        <li><strong>Vyfotit:</strong> Uloží nález s fotkou, místem a časem. Váhu a rozměry doplníte doma v Zápisníku.</li>
+                        <li><strong>Společná výprava:</strong> V Nástrojích. Kdo má kód, vidí na mapě ostatní i to, co prošli.</li>
+                        <li><strong>Souhlas majitele:</strong> V detailu pole si zapíšete kontakt a do kdy souhlas platí.</li>
                         <li><strong>Mapové vrstvy &amp; GIS:</strong> 6 mapových podkladů (OSM, ČÚZK Ortofoto, LiDAR DMR 5G, Satelitní, TOPO, Státní mapa ZTM) a geologické, AOPK, katastrální i LPIS překryvy přes tlačítko vrstev.</li>
                         <li><strong>GPS stopař výpravy <svg class="icon inline text-amber-500" aria-hidden="true"><use href="icons/sprite.svg#route"></use></svg>:</strong> Zaznamenává vaši trasu na poli, drží zapnutý displej (Wake Lock) a ukládá prošlé řádky pro příští návštěvu i export do Mapy.cz.</li>
                         <li><strong>Offline výřez <svg class="icon inline" aria-hidden="true"><use href="icons/sprite.svg#cloud-download"></use></svg>:</strong> Stáhněte si dlaždice vybraného pole před cestou mimo signál.</li>
@@ -56,7 +60,8 @@
                 </div>
             </div>
 
-            <button type="button" data-action="close-modals" class="w-full mt-6 bg-emerald-600 text-white py-3 rounded-xl font-bold hover:bg-emerald-700 shadow-lg">Rozumím</button>
+            <button type="button" id="btn-intro-reopen" data-action="intro-reopen" class="w-full mt-6 bg-gray-100 dark:bg-gray-800 text-gray-800 dark:text-gray-100 font-bold rounded-xl">Ukázat první kroky</button>
+            <button type="button" data-action="close-modals" class="w-full mt-2 bg-emerald-600 text-white py-3 rounded-xl font-bold hover:bg-emerald-700 shadow-lg">Rozumím</button>
         </div>
     </div>
 
@@ -882,6 +887,102 @@
         </div>
     </div>
 
+    <!-- === MODAL: DETAIL POLE === -->
+    <div id="field-modal" class="custom-modal" role="dialog" aria-modal="true" aria-labelledby="field-title">
+        <div class="modal-box">
+            <div class="flex justify-between items-start gap-2 mb-3">
+                <div class="min-w-0">
+                    <h3 id="field-title" class="text-xl font-bold text-gray-800 dark:text-white break-words"></h3>
+                    <p id="field-facts" class="text-sm text-gray-500 dark:text-gray-400 tabular-nums"></p>
+                    <span id="field-consent-badge" class="consent-badge mt-1"></span>
+                </div>
+                <button type="button" data-action="close-modals" class="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 p-1" aria-label="Zavřít">
+                    <svg class="icon w-5 h-5" aria-hidden="true"><use href="icons/sprite.svg#x"></use></svg>
+                </button>
+            </div>
+
+            <section class="surface-card p-3 rounded-xl space-y-3 mb-3" aria-labelledby="field-rows-title">
+                <h4 id="field-rows-title" class="font-bold text-base text-gray-800 dark:text-white">Navádění po řádcích</h4>
+                <div class="grid grid-cols-2 gap-2">
+                    <div>
+                        <label for="field-row-spacing" class="field-label">Rozestup řádků</label>
+                        <select id="field-row-spacing" class="field-input">
+                            <option value="2">2 metry</option>
+                            <option value="3">3 metry</option>
+                            <option value="4">4 metry</option>
+                            <option value="5">5 metrů</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label for="field-row-direction" class="field-label">Směr chůze</label>
+                        <select id="field-row-direction" class="field-input">
+                            <option value="along">Podél pole</option>
+                            <option value="across">Napříč polem</option>
+                        </select>
+                    </div>
+                </div>
+                <p id="field-rows-estimate" class="text-sm text-gray-600 dark:text-gray-300 tabular-nums"></p>
+                <label class="check-row"><input type="checkbox" id="field-row-history" checked><span>Navázat na dřívější výpravy</span></label>
+                <label class="check-row"><input type="checkbox" id="field-row-sound"><span>Upozornit i zvukem</span></label>
+                <button type="button" id="btn-field-guide" data-action="field-guide" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl shadow">Vést po řádcích</button>
+                <p class="text-xs text-gray-500 dark:text-gray-400 leading-snug">Zapne i záznam výpravy. GPS v telefonu se plete o 3 až 5 metrů, takže řádky berte jako vodítko.</p>
+            </section>
+
+            <section class="surface-card p-3 rounded-xl space-y-3 mb-3" aria-labelledby="field-consent-title">
+                <h4 id="field-consent-title" class="font-bold text-base text-gray-800 dark:text-white">Souhlas majitele</h4>
+                <label class="check-row"><input type="checkbox" id="field-consent-granted"><span>Mám souhlas ke vstupu</span></label>
+                <div>
+                    <label for="field-consent-owner" class="field-label">Majitel nebo nájemce</label>
+                    <input type="text" id="field-consent-owner" class="field-input" maxlength="80" autocomplete="off">
+                </div>
+                <div class="grid grid-cols-2 gap-2">
+                    <div>
+                        <label for="field-consent-contact" class="field-label">Kontakt</label>
+                        <input type="text" id="field-consent-contact" class="field-input" maxlength="80" autocomplete="off">
+                    </div>
+                    <div>
+                        <label for="field-consent-until" class="field-label">Platí do</label>
+                        <input type="date" id="field-consent-until" class="field-input">
+                    </div>
+                </div>
+                <div>
+                    <label for="field-consent-note" class="field-label">Poznámka</label>
+                    <textarea id="field-consent-note" class="field-input" rows="2" maxlength="300" placeholder="např. jen po sklizni"></textarea>
+                </div>
+            </section>
+
+            <section class="surface-card p-3 rounded-xl space-y-3 mb-3" aria-labelledby="field-data-title">
+                <h4 id="field-data-title" class="font-bold text-base text-gray-800 dark:text-white">Údaje o poli</h4>
+                <div>
+                    <label for="field-name" class="field-label">Název</label>
+                    <input type="text" id="field-name" class="field-input" maxlength="80" autocomplete="off">
+                </div>
+                <div class="grid grid-cols-2 gap-2">
+                    <div>
+                        <label for="field-status" class="field-label">Stav pole</label>
+                        <select id="field-status" class="field-input"></select>
+                    </div>
+                    <div>
+                        <label for="field-category" class="field-label">Kategorie</label>
+                        <select id="field-category" class="field-input">
+                            <option value="Oblíbené pole">Oblíbené pole</option>
+                            <option value="Nový průzkum">Nový průzkum</option>
+                            <option value="Oseto / sklizeno">Oseto / sklizeno</option>
+                            <option value="Přírodní rezervace / zákaz">Přírodní rezervace / zákaz</option>
+                        </select>
+                    </div>
+                </div>
+            </section>
+
+            <button type="button" id="btn-field-save" data-action="field-save" class="w-full mb-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl shadow">Uložit změny</button>
+            <div class="grid grid-cols-3 gap-2 text-sm">
+                <button type="button" id="btn-field-show" data-action="field-show" class="bg-gray-100 dark:bg-gray-800 text-gray-800 dark:text-gray-100 font-bold rounded-xl">Na mapě</button>
+                <button type="button" id="btn-field-edit" data-action="field-edit" class="bg-gray-100 dark:bg-gray-800 text-gray-800 dark:text-gray-100 font-bold rounded-xl">Obrys</button>
+                <button type="button" id="btn-field-delete" data-action="field-delete" class="bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-300 font-bold rounded-xl">Smazat</button>
+            </div>
+        </div>
+    </div>
+
     <!-- === MODAL: EXPORT CSV (EXCEL) === -->
     <div id="csv-export-modal" class="custom-modal" role="dialog" aria-modal="true" aria-labelledby="csv-export-title">
         <div class="modal-box">
@@ -946,6 +1047,11 @@
                     <span class="tool-name">Obkreslit pole</span>
                     <span class="tool-desc">Plocha a kolik je prohledáno</span>
                 </button>
+                <button type="button" id="btn-group" data-action="group-open" class="tool-tile surface-card">
+                    <svg class="icon" aria-hidden="true"><use href="icons/sprite.svg#users"></use></svg>
+                    <span class="tool-name">Společná výprava</span>
+                    <span class="tool-desc">Uvidíte se na mapě s ostatními</span>
+                </button>
                 <button type="button" id="btn-ruler" data-action="toggle-ruler" class="tool-tile surface-card">
                     <svg class="icon" aria-hidden="true"><use href="icons/sprite.svg#ruler"></use></svg>
                     <span class="tool-name">Měření</span>
@@ -961,6 +1067,46 @@
                     <span class="tool-name">Velikost tlačítek</span>
                     <span class="tool-desc">Normální, velká, do rukavic</span>
                 </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- === MODAL: SPOLEČNÁ VÝPRAVA === -->
+    <div id="group-modal" class="custom-modal" role="dialog" aria-modal="true" aria-labelledby="group-title">
+        <div class="modal-box">
+            <div class="flex justify-between items-center mb-3">
+                <h3 id="group-title" class="text-xl font-bold text-gray-800 dark:text-white">Společná výprava</h3>
+                <button type="button" data-action="close-modals" class="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 p-1" aria-label="Zavřít">
+                    <svg class="icon w-5 h-5" aria-hidden="true"><use href="icons/sprite.svg#x"></use></svg>
+                </button>
+            </div>
+
+            <div id="group-off" class="space-y-3">
+                <p class="text-sm text-gray-600 dark:text-gray-300">Uvidíte se navzájem na mapě a prohledané pole se počítá všem dohromady.</p>
+                <div>
+                    <label for="group-name" class="field-label">Jak vás uvidí ostatní</label>
+                    <input type="text" id="group-name" class="field-input" maxlength="20" autocomplete="given-name" placeholder="Jméno nebo přezdívka">
+                </div>
+                <button type="button" id="btn-group-create" data-action="group-create" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl shadow">Založit výpravu</button>
+                <div class="surface-card p-3 rounded-xl space-y-2">
+                    <label for="group-code-input" class="field-label">Mám kód od někoho jiného</label>
+                    <input type="text" id="group-code-input" class="field-input font-mono tracking-wider" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX-XXXX">
+                    <button type="button" id="btn-group-join" data-action="group-join" class="w-full bg-gray-100 dark:bg-gray-800 text-gray-800 dark:text-gray-100 font-bold rounded-xl">Připojit se</button>
+                </div>
+                <p id="group-note" role="status" class="hidden text-sm font-bold text-amber-800 dark:text-amber-300"></p>
+                <p class="text-xs text-gray-500 dark:text-gray-400 leading-snug">Poloha i stopa se šifrují v telefonu, přečte je jen ten, kdo má kód. Nálezy se nesdílejí. Ostatní si vaši stopu můžou po výpravě uložit.</p>
+            </div>
+
+            <div id="group-on" class="hidden space-y-3">
+                <div class="surface-card p-3 rounded-xl text-center">
+                    <div class="field-label">Kód výpravy</div>
+                    <div id="group-code" class="group-code"></div>
+                    <div id="group-info" class="text-sm text-gray-600 dark:text-gray-300"></div>
+                </div>
+                <button type="button" id="btn-group-share" data-action="group-share" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl shadow">Poslat kód ostatním</button>
+                <div id="group-members" class="space-y-1.5" aria-label="Kdo je na výpravě"></div>
+                <p class="text-xs text-gray-500 dark:text-gray-400 leading-snug">Sdílí se, jen když máte appku otevřenou. Stopu ostatní uvidí, když zapnete stopaře.</p>
+                <button type="button" id="btn-group-leave" data-action="group-leave" class="w-full bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-300 font-bold rounded-xl">Ukončit sdílení</button>
             </div>
         </div>
     </div>
@@ -1095,8 +1241,8 @@
                     </label>
                 </div>
 
-                <div id="lock-settings-section" data-section="lock" class="surface-card p-3 rounded-xl space-y-2.5">
-                    <div class="font-bold text-gray-800 dark:text-white uppercase tracking-wider text-[11px]">Zámek aplikace (PIN &amp; Biometrie)</div>
+                <details id="lock-settings-section" data-section="lock" class="surface-card p-3 rounded-xl space-y-2.5">
+                    <summary class="settings-summary">Zámek aplikace (PIN a biometrie)</summary>
                     <p id="lock-settings-status" class="text-[11px] text-gray-500 dark:text-gray-400">Zámek aplikace není zapnutý.</p>
                     <div class="grid grid-cols-2 gap-2">
                         <input type="password" inputmode="numeric" id="pin-setup-input" name="pin_setup" placeholder="Nový PIN (4–12 číslic)" aria-label="Nový PIN" class="field-input text-xs">
@@ -1107,18 +1253,11 @@
                         <button type="button" id="btn-disable-pin" data-action="disable-pin" class="hidden py-2 px-3 bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-300 font-bold rounded-lg">Odebrat PIN</button>
                     </div>
                     <button type="button" id="btn-enroll-biometrics" data-action="enroll-biometrics" class="w-full py-2 px-3 bg-sky-50 dark:bg-sky-950/40 text-sky-800 dark:text-sky-200 font-bold rounded-lg">Aktivovat biometrii (WebAuthn)</button>
-                </div>
+                </details>
 
-                <div id="cloud-settings-section" class="surface-card p-3 rounded-xl space-y-2.5">
-                    <div class="font-bold text-gray-800 dark:text-white uppercase tracking-wider text-[11px]">Vlastní úložiště (WebDAV) a ZIP</div>
-                    <div class="callout-subtle p-2 text-[11px] text-gray-700 dark:text-gray-300 leading-snug">
-                        <strong>Google Disk:</strong> Tato čistě statická offline aplikace vyžaduje pro přímý zápis na Google Drive vlastní OAuth 2.0 <strong>Client ID</strong> (bez serverového tajemství). Bez něj použijte WebDAV nebo tlačítko Sdílet ZIP níže.
-                    </div>
-                    <div>
-                        <label for="gdrive-client-id" class="block text-[11px] font-bold text-gray-500 dark:text-gray-400 mb-1">Google OAuth 2.0 Client ID (volitelné)</label>
-                        <input type="text" id="gdrive-client-id" class="field-input text-xs" placeholder="např. 12345-abc.apps.googleusercontent.com">
-                    </div>
-                    <div class="pt-1 border-t space-y-2">
+                <details id="cloud-settings-section" class="surface-card p-3 rounded-xl space-y-2.5">
+                    <summary class="settings-summary">Vlastní úložiště (WebDAV) a soubor ZIP</summary>
+                    <div class="space-y-2">
                         <div>
                             <label for="webdav-url" class="block text-[11px] font-bold text-gray-500 dark:text-gray-400 mb-1">WebDAV URL zálohy</label>
                             <input type="url" id="webdav-url" name="webdav_url" class="field-input text-xs" placeholder="https://webdav.example.cz/lovec/backup.zip">
@@ -1134,7 +1273,7 @@
                         <button type="button" id="btn-share-zip" data-action="share-zip" class="w-full py-2 px-2.5 bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-200 font-bold rounded-lg">Sdílet zálohu (.zip)</button>
                         <div id="webdav-status" role="alert" aria-live="polite" class="hidden"></div>
                     </div>
-                </div>
+                </details>
             </div>
 
             <button type="button" data-action="close-modals" class="w-full mt-4 py-2.5 bg-gray-100 dark:bg-gray-800 font-bold rounded-xl text-gray-700 dark:text-gray-200">Hotovo</button>
@@ -1222,6 +1361,25 @@
             </span>
             <svg class="icon text-gray-400" aria-hidden="true"><use href="icons/sprite.svg#chevron-right"></use></svg>
         </button>
+
+        <section id="intro-section" class="surface-card rounded-2xl p-3 mb-7 hidden" aria-labelledby="intro-title">
+            <div class="flex items-center justify-between gap-2 mb-1">
+                <h3 id="intro-title" class="font-bold text-lg text-gray-800 dark:text-white">Začínáme</h3>
+                <button type="button" id="btn-intro-close" data-action="intro-close" class="px-3 text-sm font-bold text-gray-600 dark:text-gray-300">Skrýt</button>
+            </div>
+            <div id="intro-list"></div>
+        </section>
+
+        <section id="my-places-section" class="mb-7 hidden" aria-labelledby="my-places-title">
+            <div class="flex items-center justify-between mb-3 border-b pb-2">
+                <h3 id="my-places-title" class="font-bold text-gray-700 dark:text-gray-300 text-lg flex items-center gap-2">
+                    <svg class="icon text-emerald-700 dark:text-emerald-400" aria-hidden="true"><use href="icons/sprite.svg#map-pin"></use></svg>
+                    <span>Moje místa dnes</span>
+                </h3>
+                <span id="my-places-status" class="text-[11px] text-gray-500 dark:text-gray-400"></span>
+            </div>
+            <div id="my-places-list" class="space-y-1.5"></div>
+        </section>
 
         <section id="weather-dashboard-section" class="mb-7">
             <div class="flex items-center justify-between mb-3 border-b pb-2">
@@ -1321,6 +1479,10 @@
             <span id="parking-arrow" class="parking-arrow hidden"><svg class="icon" aria-hidden="true"><use href="icons/sprite.svg#arrow-up"></use></svg></span>
             <span id="parking-text" class="tabular-nums">Auto</span>
         </button>
+        <button type="button" id="group-pill" data-action="group-open" class="group-pill hidden" aria-label="Společná výprava, sdílíte polohu">
+            <svg class="icon" aria-hidden="true"><use href="icons/sprite.svg#users"></use></svg>
+            <span id="group-pill-text"></span>
+        </button>
         <button type="button" id="ruler-pill" data-action="toggle-ruler" class="ruler-pill hidden">
             <svg class="icon" aria-hidden="true"><use href="icons/sprite.svg#ruler"></use></svg>
             <span>Měření · Ukončit</span>
@@ -1370,8 +1532,20 @@
             <span id="polygon-draw-info" class="text-xs font-bold tabular-nums mr-1">0 bodů · 0 m²</span>
             <button type="button" id="btn-polygon-undo-vertex" data-action="polygon-undo-vertex" class="px-2.5 py-1 rounded-lg bg-gray-100 dark:bg-gray-800 text-xs font-bold text-gray-700 dark:text-gray-200">Zpět bod</button>
             <button type="button" id="btn-polygon-finish" data-action="polygon-finish" class="px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-xs font-bold shadow-sm">Dokončit</button>
+            <button type="button" id="btn-polygon-detail" data-action="polygon-detail" class="hidden px-2.5 py-1 rounded-lg bg-emerald-700 text-white text-xs font-bold shadow-sm">Detail pole</button>
             <button type="button" id="btn-polygon-delete" data-action="polygon-delete" class="hidden px-2.5 py-1 rounded-lg bg-red-600 text-white text-xs font-bold shadow-sm">Smazat polygon</button>
             <button type="button" id="btn-polygon-cancel" data-action="polygon-cancel" class="px-2.5 py-1 rounded-lg bg-gray-200 dark:bg-gray-700 text-xs font-bold text-gray-700 dark:text-gray-200">Zrušit</button>
+        </div>
+
+        <div id="row-hud" class="row-hud hidden" role="group" aria-label="Navádění po řádcích">
+            <button type="button" data-action="row-guide-detail" class="row-hud-text" aria-label="Nastavení řádků">
+                <span class="row-hud-arrow"><svg class="icon" aria-hidden="true"><use href="icons/sprite.svg#arrow-up"></use></svg></span>
+                <span class="min-w-0">
+                    <span id="row-hud-main" class="row-hud-main tabular-nums"></span>
+                    <span id="row-hud-sub" class="row-hud-sub tabular-nums"></span>
+                </span>
+            </button>
+            <button type="button" id="btn-row-guide-stop" data-action="row-guide-stop" class="row-hud-stop">Konec</button>
         </div>
 
         <div id="crosshair" class="map-crosshair">
@@ -1384,6 +1558,7 @@
             <span>Vypnout GPS</span>
         </button>
 
+        <input type="file" id="quick-photo-input" class="hidden" accept="image/*" capture="environment" aria-label="Fotka nálezu">
         <div class="map-controls">
             <button type="button" id="btn-map-tools" data-action="open-map-tools" class="map-btn" aria-label="Další nástroje mapy">
                 <svg class="icon" aria-hidden="true"><use href="icons/sprite.svg#sliders"></use></svg>
@@ -1405,6 +1580,10 @@
             <button type="button" id="btn-quick-pin" data-action="quick-pin" class="map-btn" aria-label="Rychlý špendlík">
                 <svg class="icon" aria-hidden="true"><use href="icons/sprite.svg#map-pin"></use></svg>
                 <span class="map-btn-label">Špendlík</span>
+            </button>
+            <button type="button" id="btn-quick-photo" data-action="quick-photo" class="map-btn" aria-label="Vyfotit nález">
+                <svg class="icon" aria-hidden="true"><use href="icons/sprite.svg#camera"></use></svg>
+                <span class="map-btn-label">Vyfotit</span>
             </button>
             <button type="button" id="btn-add-find" data-action="open-add-modal" class="map-btn map-btn-primary" aria-label="Přidat nález">
                 <svg class="icon" aria-hidden="true"><use href="icons/sprite.svg#plus"></use></svg>
@@ -1545,6 +1724,10 @@
                 </select>
             </div>
 
+            <div id="finds-drafts" class="drafts-banner hidden">
+                <span id="finds-drafts-text"></span>
+                <button type="button" id="btn-finds-drafts" data-action="toggle-finds-drafts" aria-pressed="false">Ukázat jen je</button>
+            </div>
             <div id="logbook-list" class="space-y-3 pb-20"></div>
         </div>
 

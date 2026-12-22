@@ -508,6 +508,7 @@ export function cleanupActiveTrack() {
     state.activeTrack = null;
     liveFieldNote = '';
     liveFieldAt = 0;
+    emit('track:ended');
     clearAopkTrackWarning();
     releaseWakeLock();
     refreshSwathLayers();
@@ -542,7 +543,7 @@ function buildTrackRecordFromState(track, durationSec) {
         findsCount: linkedFinds,
         visibleOnMap: true,
         source: 'gps',
-        swathWidthM: state.mapPrefs?.swathWidthM ?? 0,
+        swathWidthM: track.swathWidthM || (state.mapPrefs?.swathWidthM ?? 0),
         points: pts
     };
 }
@@ -644,7 +645,8 @@ export async function recoverDraftContinue() {
         lastResumeMs: Date.now(),
         paused: false,
         points: draft.points.slice(),
-        distanceM: draft.distanceM
+        distanceM: draft.distanceM,
+        ...(draft.swathWidthM ? { swathWidthM: draft.swathWidthM } : {})
     };
 
     renderActiveTrackPolyline();
@@ -654,6 +656,7 @@ export async function recoverDraftContinue() {
     state.activeTrackTimer = window.setInterval(updateTrackHud, 1000);
     updateTrackHud();
     toast(`Výprava obnovena (${draft.points.length} b.).`);
+    callAction('rows:resume');
 }
 
 /**
@@ -694,52 +697,42 @@ export async function recoverDraftDiscard() {
 }
 
 /**
- * Rychlé uložení nálezu jedním klepnutím (GPS + čas, needsDetails: true).
- * @returns {Promise<void>}
+ * Poloha v tuhle chvíli: ze zapnuté GPS hned, jinak jednorázový dotaz.
+ * @returns {Promise<QuickPosition | null>}
  */
-export async function quickPinFind() {
-    if (!state.map) callAction('map:init');
-
-    /** @type {{ lat: number, lng: number, acc: number | null } | null} */
-    let pos = null;
+export async function getPositionNow() {
     if (state.userMarker) {
         const ll = state.userMarker.getLatLng();
-        pos = { lat: ll.lat, lng: ll.lng, acc: state.userAccuracy };
-    } else if (navigator.geolocation) {
-        pos = await new Promise((resolve) => {
-            navigator.geolocation.getCurrentPosition(
-                (p) => resolve({
-                    lat: p.coords.latitude,
-                    lng: p.coords.longitude,
-                    acc: p.coords.accuracy
-                }),
-                () => resolve(null),
-                { enableHighAccuracy: true, timeout: 6000, maximumAge: 10000 }
-            );
-        });
+        return { lat: ll.lat, lng: ll.lng, acc: state.userAccuracy };
     }
+    if (!navigator.geolocation) return null;
+    return new Promise((resolve) => {
+        navigator.geolocation.getCurrentPosition(
+            (p) => resolve({ lat: p.coords.latitude, lng: p.coords.longitude, acc: p.coords.accuracy }),
+            () => resolve(null),
+            { enableHighAccuracy: true, timeout: 6000, maximumAge: 10000 }
+        );
+    });
+}
 
-    if (!pos) {
-        await showAlert({
-            title: 'GPS nedostupná',
-            message: 'Pro rychlý špendlík nejprve zapněte sledování polohy (Moje poloha) nebo počkejte na signál GPS.'
-        });
-        return;
-    }
-
+/**
+ * Nález uložený jen s místem a časem, detaily se doplní později.
+ * @param {QuickPosition} pos
+ * @param {string} name
+ * @returns {Find}
+ */
+export function buildQuickFind(pos, name) {
     const now = new Date();
     let newId = now.getTime();
     while (state.finds.some((f) => f.id === newId)) newId++;
     const nearest = findNearestSite(pos.lat, pos.lng, state.sites, 15000);
-
-    /** @type {Find} */
-    const quickFind = {
+    return {
         id: newId,
         date: now.toLocaleDateString('cs-CZ'),
         lat: Number(pos.lat.toFixed(6)),
         lng: Number(pos.lng.toFixed(6)),
         accuracy: pos.acc !== null && Number.isFinite(pos.acc) ? Math.round(pos.acc) : null,
-        customName: 'Rychlý špendlík',
+        customName: name,
         weight: '',
         state: 'Celotvar',
         color: 'Lahvově zelená',
@@ -751,7 +744,23 @@ export async function quickPinFind() {
         needsDetails: true,
         updatedAt: now.getTime()
     };
+}
 
+/**
+ * Rychlé uložení nálezu jedním klepnutím (GPS + čas, needsDetails: true).
+ * @returns {Promise<void>}
+ */
+export async function quickPinFind() {
+    if (!state.map) callAction('map:init');
+    const pos = await getPositionNow();
+    if (!pos) {
+        await showAlert({
+            title: 'GPS nedostupná',
+            message: 'Pro rychlý špendlík nejprve zapněte sledování polohy (Moje poloha) nebo počkejte na signál GPS.'
+        });
+        return;
+    }
+    const quickFind = buildQuickFind(pos, 'Rychlý špendlík');
     const ok = await callAction('logbook:quickSaveFind', quickFind);
     if (!ok) return;
 
@@ -888,6 +897,8 @@ export function initTracker() {
     registerAction('tracker:locateUser', locateUser);
     registerAction('tracker:checkRecovery', checkTrackRecoveryOnStartup);
     registerAction('tracker:quickPin', quickPinFind);
+    registerAction('tracker:start', startTrackRecording);
+    registerAction('tracker:pauseResume', pauseResumeTrack);
     on('tracks:changed', refreshSavedTrackLayers);
     on('mapPrefs:changed', refreshSavedTrackLayers);
     on('appSettings:changed', refreshSavedTrackLayers);

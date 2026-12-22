@@ -156,7 +156,7 @@ export function renderStatsSection() {
     }
 
     const finds = state.finds;
-    const tracks = state.tracks;
+    const tracks = state.tracks.filter((t) => t.source !== 'group');
     const totalCount = finds.length;
 
     let totalWeight = 0;

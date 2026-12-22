@@ -928,6 +928,7 @@ export function initMapModule() {
     });
     registerAction('map:getHeading', () => (compassCtrl.isActive() ? compassCtrl.getHeading() : null));
     registerAction('map:setSwathWidth', setSwathWidth);
+    registerAction('map:openOffline', openOfflineModal);
     registerAction('map:toggleCompass', toggleCompassMode);
     on('sites:changed', refreshMarkers);
     on('finds:changed', refreshMarkers);

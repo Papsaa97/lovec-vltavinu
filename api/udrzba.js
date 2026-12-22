@@ -1,6 +1,6 @@
 // @ts-check
 // Vercel Cron: jednou denně se zeptá serveru zálohy. Bezplatný projekt Supabase by se bez provozu po týdnu uspal.
-import { BACKUP_ENDPOINT } from '../js/data.js';
+import { BACKUP_ENDPOINT, GROUP_ENDPOINT } from '../js/data.js';
 
 /** Platný tvar tokenu, pod kterým žádná záloha neexistuje: dotaz projde až do databáze a nic neprozradí. */
 const EMPTY_TOKEN = '0'.repeat(64);
@@ -16,6 +16,9 @@ export async function GET() {
             signal: AbortSignal.timeout(20000)
         });
         ok = res.ok;
+        // Úklid prošlých společných výprav, aby v databázi nezůstala ani šifrovaná poloha.
+        const clean = await fetch(`${GROUP_ENDPOINT}/uklid`, { method: 'POST', signal: AbortSignal.timeout(20000) });
+        ok = ok && clean.ok;
     } catch {
         ok = false;
     }

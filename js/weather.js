@@ -388,6 +388,77 @@ export async function fetchSiteWeather(lat, lng, fetchImpl = globalThis.fetch) {
 }
 
 /**
+ * Jeden dotaz na předpověď pro víc bodů najednou.
+ * @param {ReadonlyArray<{ lat: number, lng: number }>} points
+ * @param {typeof globalThis.fetch} fetchImpl
+ * @returns {Promise<any[] | null>} null, když se předpověď nepodařila načíst
+ */
+async function requestForecasts(points, fetchImpl) {
+    const url =
+        `https://api.open-meteo.com/v1/forecast?latitude=${points.map((p) => p.lat.toFixed(4)).join(',')}&longitude=${points.map((p) => p.lng.toFixed(4)).join(',')}` +
+        `&hourly=precipitation,temperature_2m,soil_temperature_0cm,sunshine_duration` +
+        `&daily=sunrise,sunset,sunshine_duration&current=temperature_2m,precipitation` +
+        `&past_days=3&forecast_days=2&timezone=auto`;
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 5500);
+    try {
+        const res = await fetchImpl(url, { signal: controller.signal });
+        if (!res || !res.ok) return null;
+        const json = await res.json();
+        return Array.isArray(json) ? json : [json];
+    } catch {
+        return null;
+    } finally {
+        clearTimeout(timer);
+    }
+}
+
+/** Souřadnice se pro počasí zaokrouhlí na zhruba 5 km: předpověď je stejná a přesné místo pole se nikam neposílá. */
+const WEATHER_GRID_DEG = 0.05;
+const BATCH_FRESH_MS = 30 * 60 * 1000;
+/** Hodnocení deště starší než den už o dnešku nic neříká. */
+const BATCH_USABLE_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * Počasí pro libovolná místa, ve stejném pořadí jako na vstupu.
+ * @param {ReadonlyArray<{ lat: number, lng: number }>} places
+ * @param {typeof globalThis.fetch} [fetchImpl]
+ * @returns {Promise<{ byPoint: (WeatherAnalysis | null)[], offline: boolean }>}
+ */
+export async function fetchWeatherBatch(places, fetchImpl = globalThis.fetch) {
+    const now = Date.now();
+    const cells = places.map((p) => {
+        const lat = Math.round(p.lat / WEATHER_GRID_DEG) * WEATHER_GRID_DEG;
+        const lng = Math.round(p.lng / WEATHER_GRID_DEG) * WEATHER_GRID_DEG;
+        return { key: buildWeatherCacheKey(lat, lng), lat, lng };
+    });
+    /** @type {Map<string, WeatherAnalysis | null>} */
+    const results = new Map();
+    /** @type {typeof cells} */
+    const wanted = [];
+    for (const cell of cells) {
+        if (results.has(cell.key)) continue;
+        const saved = readPersistedWeather(cell.key, now);
+        const age = saved?.data ? now - saved.ts : Infinity;
+        results.set(cell.key, saved?.data && age < BATCH_USABLE_MS ? saved.data : null);
+        if (age > BATCH_FRESH_MS) wanted.push(cell);
+    }
+
+    let offline = false;
+    if (wanted.length) {
+        const arr = typeof navigator !== 'undefined' && navigator.onLine === false ? null : await requestForecasts(wanted, fetchImpl);
+        offline = !arr;
+        wanted.forEach((cell, i) => {
+            const analysis = arr?.[i] ? analyzeHourlyPrecipitation(arr[i]) : null;
+            if (!analysis) return;
+            results.set(cell.key, analysis);
+            writePersistedWeather(cell.key, analysis, now);
+        });
+    }
+    return { byPoint: cells.map((c) => results.get(c.key) ?? null), offline };
+}
+
+/**
  * Dávkové načtení srážek pro 5 hlavních českých a moravských vltavínových oblastí („Kam dnes vyrazit po dešti?“).
  * @param {typeof globalThis.fetch} [fetchImpl]
  * @returns {Promise<{ rows: WeatherRegionRow[], offline: boolean }>}
@@ -415,42 +486,25 @@ export async function fetchBatchWeatherRegions(fetchImpl = globalThis.fetch) {
         return readFallback();
     }
 
-    const lats = CANONICAL_WEATHER_REGIONS.map((r) => r.lat.toFixed(4)).join(',');
-    const lngs = CANONICAL_WEATHER_REGIONS.map((r) => r.lng.toFixed(4)).join(',');
-    const url =
-        `https://api.open-meteo.com/v1/forecast?latitude=${lats}&longitude=${lngs}` +
-        `&hourly=precipitation,temperature_2m,soil_temperature_0cm,sunshine_duration` +
-        `&daily=sunrise,sunset,sunshine_duration&current=temperature_2m,precipitation` +
-        `&past_days=3&forecast_days=2&timezone=auto`;
-
-    try {
-        const controller = new AbortController();
-        const timer = setTimeout(() => controller.abort(), 5500);
-        const res = await fetchImpl(url, { signal: controller.signal });
-        clearTimeout(timer);
-        if (!res || !res.ok) return readFallback();
-        const json = await res.json();
-        const arr = Array.isArray(json) ? json : [json];
-        const now = Date.now();
-        /** @type {WeatherRegionRow[]} */
-        const rows = CANONICAL_WEATHER_REGIONS.map((reg, idx) => {
-            const payload = arr[idx] ?? null;
-            const analysis = payload ? analyzeHourlyPrecipitation(payload) : null;
-            const key = buildWeatherCacheKey(reg.lat, reg.lng);
-            if (analysis) {
-                writePersistedWeather(key, analysis, now);
-            }
-            return {
-                key: reg.key,
-                label: reg.label,
-                lat: reg.lat,
-                lng: reg.lng,
-                analysis
-            };
-        });
-        rows.sort((a, b) => (b.analysis?.rain72h ?? -1) - (a.analysis?.rain72h ?? -1));
-        return { rows, offline: false };
-    } catch {
-        return readFallback();
-    }
+    const arr = await requestForecasts(CANONICAL_WEATHER_REGIONS, fetchImpl);
+    if (!arr) return readFallback();
+    const now = Date.now();
+    /** @type {WeatherRegionRow[]} */
+    const rows = CANONICAL_WEATHER_REGIONS.map((reg, idx) => {
+        const payload = arr[idx] ?? null;
+        const analysis = payload ? analyzeHourlyPrecipitation(payload) : null;
+        const key = buildWeatherCacheKey(reg.lat, reg.lng);
+        if (analysis) {
+            writePersistedWeather(key, analysis, now);
+        }
+        return {
+            key: reg.key,
+            label: reg.label,
+            lat: reg.lat,
+            lng: reg.lng,
+            analysis
+        };
+    });
+    rows.sort((a, b) => (b.analysis?.rain72h ?? -1) - (a.analysis?.rain72h ?? -1));
+    return { rows, offline: false };
 }

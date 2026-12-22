@@ -1,5 +1,5 @@
 // @ts-check
-// Cloud zálohy: WebDAV (PUT/GET .zip), poctivé Google Drive OAuth Client ID nastavení a nativní sdílení (Položka 31)
+// Vlastní úložiště: WebDAV (PUT/GET .zip) a nativní sdílení zálohy (Položka 31)
 
 import { STORAGE_APP_SETTINGS } from './data.js';
 import { byId, callAction, clearUnsavedChanges, registerAction, state, toast } from './state.js';
@@ -56,9 +56,7 @@ function getWebdavUrl() {
  */
 export function syncCloudInputsFromSettings() {
     const urlEl = /** @type {HTMLInputElement | null} */ (byId('webdav-url'));
-    const gdriveEl = /** @type {HTMLInputElement | null} */ (byId('gdrive-client-id'));
     if (urlEl && state.appSettings.webdavUrl) urlEl.value = state.appSettings.webdavUrl;
-    if (gdriveEl && state.appSettings.googleClientId) gdriveEl.value = state.appSettings.googleClientId;
     setWebdavStatus('', false);
 }
 
@@ -178,26 +176,13 @@ export async function shareBackupZip() {
 /**
  * @returns {void}
  */
-export function saveGoogleClientId() {
-    const inp = /** @type {HTMLInputElement | null} */ (byId('gdrive-client-id'));
-    const val = (inp?.value || '').trim();
-    state.appSettings.googleClientId = val;
-    safeSetItem(STORAGE_APP_SETTINGS, JSON.stringify(state.appSettings));
-    toast(val ? 'Google OAuth Client ID uloženo (vyžaduje konfiguraci OAuth v Google Cloud Console).' : 'Google Client ID vymazáno.');
-}
-
-/**
- * @returns {void}
- */
 export function initCloud() {
     registerAction('webdav-upload', uploadBackupToWebdav);
     registerAction('webdav-download', downloadBackupFromWebdav);
     registerAction('share-zip', shareBackupZip);
-    registerAction('save-gdrive-client', saveGoogleClientId);
 
     byId('webdav-url')?.addEventListener('change', () => {
         getWebdavUrl();
     });
-    byId('gdrive-client-id')?.addEventListener('change', saveGoogleClientId);
     syncCloudInputsFromSettings();
 }

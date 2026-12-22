@@ -62,7 +62,8 @@ function coverageKey(poly) {
         poly.updatedAt,
         state.mapPrefs.swathWidthM,
         state.tracks.map((t) => t.id).join(','),
-        live ? `${live.id}:${live.points.length}` : ''
+        callAction('group:version') || '',
+        live ? `${live.id}:${live.points.length}:${live.swathWidthM || ''}` : ''
     ].join('|');
 }
 
@@ -79,7 +80,8 @@ export function getPolygonCoveragePct(poly) {
     const live = state.activeTrack && state.activeTrack.points.length > 1 ? state.activeTrack : null;
     const fallback = state.mapPrefs.swathWidthM || DEFAULT_SWATH_M;
     const walks = state.tracks.map((t) => ({ points: t.points, widthM: t.swathWidthM || fallback }));
-    if (live) walks.push({ points: live.points, widthM: fallback });
+    if (live) walks.push({ points: live.points, widthM: live.swathWidthM || fallback });
+    walks.push(...(callAction('group:walks') || []));
     const value = Math.round(computeFieldCoverage(poly.points, walks) * 100);
     coverageCache.set(poly.id, { key, value });
     return value;
@@ -179,6 +181,7 @@ function updatePolygonDrawHud() {
     const undoBtn = byId('btn-polygon-undo-vertex');
     const delBtn = byId('btn-polygon-delete');
     const cancelBtn = byId('btn-polygon-cancel');
+    byId('btn-polygon-detail')?.classList.toggle('hidden', drawingActive || selectedPolygonId === null);
 
     const activePoly = selectedPolygonId !== null
         ? state.polygons.find((p) => p.id === selectedPolygonId) || null
@@ -447,7 +450,7 @@ export async function confirmSavePolygon() {
     emit('polygons:changed');
     closeModals();
     markUnsavedChange();
-    toast(`Polygon „${name}“ uložen (${formatPolygonArea(poly.areaM2)}).`);
+    toastWithAction(`Polygon „${name}“ uložen (${formatPolygonArea(poly.areaM2)}).`, 'Detail', () => callAction('field:open', poly.id));
 }
 
 /**
@@ -529,12 +532,35 @@ export async function deletePolygon(id) {
 }
 
 /**
+ * Uloží změnu údajů pole (název, stav, souhlas), obrys nechá být.
+ * @param {number} id
+ * @param {Partial<FieldPolygon>} patch
+ * @returns {Promise<boolean>}
+ */
+export async function updatePolygon(id, patch) {
+    const poly = state.polygons.find((p) => p.id === id);
+    if (!poly || !await savePolygonRecord({ ...poly, ...patch, id, updatedAt: Date.now() })) return false;
+    state.polygons = await getAllPolygons();
+    emit('polygons:changed');
+    markUnsavedChange();
+    return true;
+}
+
+/**
+ * @returns {number | null}
+ */
+export function getSelectedPolygonId() {
+    return selectedPolygonId;
+}
+
+/**
  * @returns {void}
  */
 export function initPolygons() {
     if (polygonsInitialized) return;
     polygonsInitialized = true;
     registerAction('polygons:refresh', refreshPolygonsOnMap);
+    registerAction('polygons:draw', startPolygonDrawing);
     registerAction('polygons:isDrawing', isPolygonDrawingActive);
     registerAction('polygons:onMapClick', handlePolygonMapClick);
     registerAction('polygons:edit', startEditingPolygon);
