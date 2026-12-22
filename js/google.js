@@ -275,6 +275,8 @@ export function expiredSnapshots(snaps) {
 }
 
 const isSnapshot = (/** @type {DriveFile} */ f) => f.appProperties?.lovec === 'snimek';
+const isPhoto = (/** @type {DriveFile} */ f) => f.appProperties?.lovec === 'foto';
+const photoKey = (/** @type {DriveFile} */ f) => String(f.appProperties?.jmeno);
 
 /** @type {Map<string, string>} jméno fotky → ID souboru na Disku */
 let photoIds = new Map();
@@ -293,11 +295,18 @@ export function googleStore() {
             folder = privateFolder(folders);
             /** @type {DriveFile[]} */
             const files = [];
-            for (const f of folders) files.push(...await findFiles(`'${f.id}' in parents`));
+            // Pro obnovu platí fotky odkudkoli, ale nová složka musí být úplná i bez té staré.
+            /** @type {Set<string>} */
+            let stored = new Set();
+            for (const f of folders) {
+                const inside = await findFiles(`'${f.id}' in parents`);
+                if (f.id === folder) stored = new Set(inside.filter(isPhoto).map(photoKey));
+                files.push(...inside);
+            }
             files.sort((a, b) => Date.parse(b.createdTime) - Date.parse(a.createdTime));
-            photoIds = new Map(files.filter((f) => f.appProperties?.lovec === 'foto').map((f) => [String(f.appProperties?.jmeno), f.id]));
+            photoIds = new Map(files.filter(isPhoto).map((f) => [photoKey(f), f.id]));
             return {
-                photos: new Set(photoIds.keys()),
+                photos: stored,
                 snapshots: files.filter(isSnapshot).map((f) => ({
                     id: f.id,
                     at: f.createdTime,

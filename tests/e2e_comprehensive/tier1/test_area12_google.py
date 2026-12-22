@@ -240,6 +240,16 @@ def test_t1_google_never_backs_up_into_shared_folder(session: TestSession) -> No
     mine = [f for f in google.kind("snimek") + google.kind("foto") if f["ownedByMe"]]
     assert len(mine) == 2 and all(f["parents"] == [own[0]["id"]] for f in mine)
 
+    # Když člověk složku později nasdílí, nová soukromá dostane i dřív nahrané fotky.
+    own[0]["shared"] = True
+    page.locator("#home-backup-status").click()
+    page.locator("#btn-backup-now").click()
+    page.wait_for_function("(document.querySelector('#toast')?.textContent || '').includes('hotová')")
+    fresh = [f for f in google.kind("slozka") if f["ownedByMe"] and not f["shared"]]
+    assert len(fresh) == 1
+    assert sorted(f["appProperties"]["lovec"] for f in google.files.values() if f.get("parents") == [fresh[0]["id"]]) == ["foto", "snimek"]
+    page.keyboard.press("Escape")
+
     page.locator("#home-backup-status").click()
     page.locator("#btn-backup-delete").click()
     page.get_by_role("button", name="Smazat z Disku").last.click()
