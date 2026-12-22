@@ -128,8 +128,10 @@ async function requireVault(tx: Tx, vaultId: string): Promise<void> {
 }
 
 /** Zámek drží do konce transakce, takže souběžné zápisy se do limitu počítají po jednom. */
-async function assertQuota(tx: Tx, vaultId: string, incoming: number): Promise<void> {
-    await tx`select pg_advisory_xact_lock(hashtext('lovec.kvota'))`;
+const lockQuota = (tx: Tx): Promise<unknown> => tx`select pg_advisory_xact_lock(hashtext('lovec.kvota'))`;
+
+/** Volá se až po `lockQuota`. */
+async function assertQuota(tx: Tx, vaultId: string, incoming: number, kind: 'foto' | 'snimek'): Promise<void> {
     // Soubory v koši ještě leží v úložišti, takže se do celku počítají taky.
     const [row] = await tx`
         with files as (
@@ -147,7 +149,7 @@ async function assertQuota(tx: Tx, vaultId: string, incoming: number): Promise<v
             count(f.vault_id) + (select count(*) from lovec.trash) as files
         from files f join lovec.vaults v on v.id = f.vault_id`;
     if (Number(row.mine) + incoming > MAX_VAULT) throw new HttpError(507, 'Záloha překročila limit 200 MB.');
-    if (Number(row.photos) >= MAX_VAULT_PHOTOS) throw new HttpError(507, `Záloha překročila limit ${MAX_VAULT_PHOTOS} fotek.`);
+    if (kind === 'foto' && Number(row.photos) >= MAX_VAULT_PHOTOS) throw new HttpError(507, `Záloha překročila limit ${MAX_VAULT_PHOTOS} fotek.`);
     if (Number(row.same_ip) + incoming > MAX_PER_IP) throw new HttpError(507, 'Zálohy z vašeho připojení překročily limit 400 MB.');
     if (Number(row.total) + incoming > MAX_TOTAL || Number(row.files) >= MAX_TOTAL_FILES) throw new HttpError(507, 'Úložiště záloh je plné.');
 }
@@ -243,13 +245,14 @@ async function putPhoto(vaultId: string, name: string, req: Request): Promise<Re
 
     const done: boolean = await db(async (tx) => {
         await requireVault(tx, vaultId);
-        await assertQuota(tx, vaultId, bytes.length);
+        await lockQuota(tx);
         const [row] = await tx`
             select ready, created_at < now() - ${STALE_UPLOAD}::interval as stale
             from lovec.photos where vault_id = ${vaultId} and name = ${name}`;
         if (row?.ready) return true;
         if (row && !row.stale) throw new HttpError(409, 'Tahle fotka se právě nahrává.');
         if (row) await trashPhotos(tx, tx`p.vault_id = ${vaultId} and p.name = ${name}`);
+        await assertQuota(tx, vaultId, bytes.length, 'foto');
         await tx`
             insert into lovec.photos (vault_id, name, bytes, object_id)
             values (${vaultId}, ${name}, ${bytes.length}, ${objectId})`;
@@ -318,7 +321,8 @@ async function postSnapshot(vaultId: string, req: Request): Promise<Response> {
     const path = `${vaultId}/snimek/${id}`;
     await db(async (tx) => {
         await requireVault(tx, vaultId);
-        await assertQuota(tx, vaultId, data.length);
+        await lockQuota(tx);
+        await assertQuota(tx, vaultId, data.length, 'snimek');
         await tx`
             insert into lovec.snapshots (id, vault_id, bytes, meta, photo_names)
             values (${id}, ${vaultId}, ${data.length}, ${meta}, ${names as string[]})`;
